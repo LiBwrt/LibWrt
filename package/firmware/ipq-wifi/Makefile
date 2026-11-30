@@ -126,7 +126,9 @@ ALLWIFIBOARDS:= \
 	verizon_cr1000a \
 	xiaomi_ax1800 \
 	cmiot_ax18 \
-	zn_m2
+	zn_m2 \
+	philips_ly1800 \
+	sy_y6010
 
 ALLWIFIPACKAGES:=$(foreach BOARD,$(ALLWIFIBOARDS),ipq-wifi-$(BOARD))
 
@@ -329,5 +331,7 @@ $(eval $(call generate-ipq-wifi-package,verizon_cr1000a,Verizon CR1000A))
 $(eval $(call generate-ipq-wifi-package,xiaomi_ax1800,Xiaomi AX1800))
 $(eval $(call generate-ipq-wifi-package,zn_m2,ZN M2))
 $(eval $(call generate-ipq-wifi-package,zyxel_scr50axe,Zyxel SCR50AXE))
+$(eval $(call generate-ipq-wifi-package,philips_ly1800,Philips LY1800))
+$(eval $(call generate-ipq-wifi-package,sy_y6010,SY Y6010))
 
 $(foreach PACKAGE,$(ALLWIFIPACKAGES),$(eval $(call BuildPackage,$(PACKAGE))))
