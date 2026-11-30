@@ -29,6 +29,8 @@ case "$FIRMWARE" in
 	xiaomi,ax1800|\
 	kt,ar06-012h|\
 	lg,gapd-7500|\
+	philips,ly1800|\
+	sy,y6010|\
 	zn,m2|\
 	qihoo,360v6)
 		caldata_extract "0:art" 0x1000 0x10000

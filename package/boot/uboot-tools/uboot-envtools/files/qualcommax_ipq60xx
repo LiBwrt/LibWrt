@@ -37,6 +37,8 @@ redmi,ax5|\
 xiaomi,ax1800)
 	ubootenv_add_mtd "0:appsblenv" "0x0" "0x10000" "0x20000"
 	;;
+philips,ly1800|\
+sy,y6010|\
 yuncore,fap650)
 	ubootenv_add_mtd "0:appsblenv" "0x0" "0x10000" "0x10000"
 	;;

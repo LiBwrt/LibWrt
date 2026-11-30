@@ -43,6 +43,8 @@ ipq60xx_setup_interfaces()
 	redmi,ax5-jdcloud|\
 	xiaomi,ax1800|\
 	zn,m2|\
+	philips,ly1800|\
+	sy,y6010|\
 	qihoo,360v6)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
 		;;
