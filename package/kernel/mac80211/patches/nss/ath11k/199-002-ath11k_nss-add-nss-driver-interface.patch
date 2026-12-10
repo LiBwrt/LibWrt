@@ -2816,7 +2816,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	.coredump_download = ath11k_pci_coredump_download,
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -1027,6 +1027,29 @@ unlock_exit:
+@@ -1032,6 +1032,29 @@ unlock_exit:
  	spin_unlock_bh(&ab->base_lock);
  }
  
@@ -2998,7 +2998,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  int ath11k_dp_pdev_reo_setup(struct ath11k_base *ab);
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -6409,6 +6409,16 @@ static int ath11k_mac_op_start(struct ie
+@@ -6411,6 +6411,16 @@ static int ath11k_mac_op_start(struct ie
  		goto err;
  	}
  

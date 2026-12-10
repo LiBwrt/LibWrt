@@ -11,7 +11,7 @@
  	struct sk_buff *skb;
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -4614,7 +4614,7 @@ static void ieee80211_mlo_multicast_tx(s
+@@ -4746,7 +4746,7 @@ static void ieee80211_mlo_multicast_tx(s
  }
  
  #ifdef CPTCFG_MAC80211_NSS_SUPPORT
@@ -20,8 +20,8 @@
  			      struct net_device *dev)
  {
  	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-@@ -4860,7 +4860,7 @@ out_free:
- 	kfree_skb(skb);
+@@ -4999,7 +4999,7 @@ static void ieee80211_8023_xmit(struct i
+ 	ieee80211_tx_8023(sdata, skb, sta, false);
  }
  
 -void ieee80211_8023_xmit_ap(struct ieee80211_sub_if_data *sdata,
@@ -31,7 +31,7 @@
  			    u32 info_flags, u32 ctrl_flags, u64 *cookie)
 --- a/net/mac80211/cfg.c
 +++ b/net/mac80211/cfg.c
-@@ -2798,8 +2798,8 @@ static int copy_mesh_setup(struct ieee80
+@@ -2817,8 +2817,8 @@ static int copy_mesh_setup(struct ieee80
  		ifmsh->security |= IEEE80211_MESH_SEC_SECURED;
  
  	/* mcast rate setting in Mesh Node */

@@ -5,7 +5,7 @@
 
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -5614,8 +5614,11 @@ int ath11k_dp_rx_process_mon_status(stru
+@@ -5619,8 +5619,11 @@ int ath11k_dp_rx_process_mon_status(stru
  			goto next_skb;
  		}
  

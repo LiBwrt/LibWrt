@@ -708,7 +708,7 @@
  static inline const void *choose_neigh_daddr(const struct in6_addr *p,
  					     struct sk_buff *skb,
  					     const void *daddr)
-@@ -3952,6 +3955,10 @@ int ip6_route_add(struct fib6_config *cf
+@@ -3914,6 +3917,10 @@ int ip6_route_add(struct fib6_config *cf
  		return PTR_ERR(rt);
  
  	err = __ip6_ins_rt(rt, &cfg->fc_nlinfo, extack);
@@ -719,7 +719,7 @@
  	fib6_info_release(rt);
  
  	return err;
-@@ -3973,6 +3980,9 @@ static int __ip6_del_rt(struct fib6_info
+@@ -3935,6 +3942,9 @@ static int __ip6_del_rt(struct fib6_info
  	err = fib6_del(rt, info);
  	spin_unlock_bh(&table->tb6_lock);
  
@@ -729,7 +729,7 @@
  out:
  	fib6_info_release(rt);
  	return err;
-@@ -6456,6 +6466,20 @@ static int ip6_route_dev_notify(struct n
+@@ -6418,6 +6428,20 @@ static int ip6_route_dev_notify(struct n
  	return NOTIFY_OK;
  }
  
@@ -760,7 +760,7 @@
  	}
  #undef N
  	return "UNKNOWN_NETDEV_EVENT";
-@@ -12361,7 +12362,7 @@ static void __init net_dev_struct_check(
+@@ -12401,7 +12402,7 @@ static void __init net_dev_struct_check(
  #ifdef CONFIG_NET_XGRESS
  	CACHELINE_ASSERT_GROUP_MEMBER(struct net_device, net_device_read_tx, tcx_egress);
  #endif
@@ -967,7 +967,7 @@
  
 --- a/drivers/net/tun.c
 +++ b/drivers/net/tun.c
-@@ -1003,6 +1003,7 @@ static int tun_net_init(struct net_devic
+@@ -1015,6 +1015,7 @@ static int tun_net_init(struct net_devic
  			     ~(NETIF_F_HW_VLAN_CTAG_TX |
  			       NETIF_F_HW_VLAN_STAG_TX);
  	dev->lltx = true;

@@ -14,8 +14,20 @@ Signed-off-by: Aloka Dixit <quic_alokad@quicinc.com>
 
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -4844,6 +4844,67 @@ out_free:
- 	kfree_skb(skb);
+@@ -5048,6 +5048,11 @@ static void __ieee80211_subif_start_xmit
+ 	if (key && (!(key->flags & KEY_FLAG_UPLOADED_TO_HARDWARE)))
+ 		goto skip_offload;
+ 
++	if (sdata->vif.type == NL80211_IFTYPE_AP) {
++		ieee80211_8023_xmit_ap(sdata, dev, sta, key, skb);
++		goto out;
++	}
++
+ 	sk_pacing_shift_update(skb->sk, sdata->local->hw.tx_sk_pacing_shift);
+ tx_offload:
+ 	ieee80211_8023_xmit(sdata, dev, sta, key, skb);
+@@ -5059,6 +5064,66 @@ out:
+ 	rcu_read_unlock();
  }
  
 +void ieee80211_8023_xmit_ap(struct ieee80211_sub_if_data *sdata,
@@ -78,19 +90,6 @@ Signed-off-by: Aloka Dixit <quic_alokad@quicinc.com>
 +	drv_tx(local, &control, skb);
 +
 +}
-+
  netdev_tx_t ieee80211_subif_start_xmit_8023(struct sk_buff *skb,
  					    struct net_device *dev)
  {
-@@ -4883,6 +4944,11 @@ netdev_tx_t ieee80211_subif_start_xmit_8
- 	if (key && (!(key->flags & KEY_FLAG_UPLOADED_TO_HARDWARE)))
- 		goto skip_offload;
- 
-+	if (sdata->vif.type == NL80211_IFTYPE_AP) {
-+		ieee80211_8023_xmit_ap(sdata, dev, sta, key, skb);
-+		goto out;
-+	}
-+
- 	sk_pacing_shift_update(skb->sk, sdata->local->hw.tx_sk_pacing_shift);
- tx_offload:
- 	ieee80211_8023_xmit(sdata, dev, sta, key, skb);
