@@ -24,7 +24,7 @@ Signed-off-by: Ramya Gnanasekar <quic_rgnanase@quicinc.com>
  	u32 ppdu_id;
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -1312,7 +1312,7 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1317,7 +1317,7 @@ static int ath11k_htt_tlv_ppdu_stats_par
  	struct htt_ppdu_user_stats *user_stats = NULL;
  	int cur_user;
  	u16 peer_id;
@@ -33,7 +33,7 @@ Signed-off-by: Ramya Gnanasekar <quic_rgnanase@quicinc.com>
  
  	ppdu_info = data;
  
-@@ -1393,6 +1393,8 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1398,6 +1398,8 @@ static int ath11k_htt_tlv_ppdu_stats_par
  			return -EINVAL;
  		}
  
@@ -42,7 +42,7 @@ Signed-off-by: Ramya Gnanasekar <quic_rgnanase@quicinc.com>
  		peer_id =
  		((struct htt_ppdu_stats_usr_cmpltn_ack_ba_status *)ptr)->sw_peer_id;
  		cur_user = ath11k_get_ppdu_user_index(&ppdu_info->ppdu_stats,
-@@ -1404,6 +1406,7 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1409,6 +1411,7 @@ static int ath11k_htt_tlv_ppdu_stats_par
  		user_stats->is_valid_peer_id = true;
  		memcpy((void *)&user_stats->ack_ba, ptr,
  		       sizeof(struct htt_ppdu_stats_usr_cmpltn_ack_ba_status));

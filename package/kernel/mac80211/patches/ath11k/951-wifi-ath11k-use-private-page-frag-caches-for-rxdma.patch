@@ -40,15 +40,15 @@ Signed-off-by: Mark Ruvald Pedersen <wabsie@gmail.com>
 
 --- a/drivers/net/wireless/ath/ath11k/core.c
 +++ b/drivers/net/wireless/ath/ath11k/core.c
-@@ -2365,6 +2365,8 @@ static int ath11k_core_reconfigure_on_cr
+@@ -2362,6 +2362,8 @@ static int ath11k_core_reconfigure_on_cr
  {
  	int ret;
  
 +	ath11k_hif_irq_disable(ab);
 +
  	mutex_lock(&ab->core_lock);
- 	ath11k_thermal_unregister(ab);
- 	ath11k_dp_pdev_free(ab);
+ 	ath11k_hif_irq_disable(ab);
+ 	ath11k_hif_ce_irq_disable(ab);
 --- a/drivers/net/wireless/ath/ath11k/dp.h
 +++ b/drivers/net/wireless/ath/ath11k/dp.h
 @@ -7,6 +7,7 @@
@@ -149,7 +149,7 @@ Signed-off-by: Mark Ruvald Pedersen <wabsie@gmail.com>
  	return 0;
  }
  
-@@ -2865,15 +2898,15 @@ static struct sk_buff *ath11k_dp_rx_allo
+@@ -2870,15 +2903,15 @@ static struct sk_buff *ath11k_dp_rx_allo
  	struct sk_buff *skb;
  	dma_addr_t paddr;
  

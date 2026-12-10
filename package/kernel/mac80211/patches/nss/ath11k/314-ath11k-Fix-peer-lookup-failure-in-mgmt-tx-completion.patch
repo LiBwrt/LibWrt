@@ -21,22 +21,9 @@ Signed-off-by: Rameshkumar Sundaram <ramess@codeaurora.org>
  drivers/net/wireless/ath/ath11k/wmi.c | 53 ++++++++++++++++-------------------
  2 files changed, 26 insertions(+), 29 deletions(-)
 
---- a/drivers/net/wireless/ath/ath11k/mac.c
-+++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -7640,8 +7640,10 @@ err_vdev_del:
- 	kfree(arvif->vlan_keyid_map);
- 	ath11k_peer_cleanup(ar, arvif->vdev_id);
- 
-+	spin_lock_bh(&ar->data_lock);
- 	idr_for_each(&ar->txmgmt_idr,
- 		     ath11k_mac_vif_txmgmt_idr_remove, vif);
-+	spin_unlock_bh(&ar->data_lock);
- 
- 	for (i = 0; i < DP_TCL_NUM_RING_MAX; i++) {
- 		spin_lock_bh(&ab->dp.tx_ring[i].tx_idr_lock);
 --- a/drivers/net/wireless/ath/ath11k/wmi.c
 +++ b/drivers/net/wireless/ath/ath11k/wmi.c
-@@ -6105,13 +6105,13 @@ static int wmi_process_tx_comp(struct at
+@@ -6120,13 +6120,13 @@ static int wmi_process_tx_comp(struct at
  	struct ieee80211_tx_info *info;
  	struct ath11k_skb_cb *skb_cb;
  	struct ieee80211_hdr *hdr;
@@ -51,7 +38,7 @@ Signed-off-by: Rameshkumar Sundaram <ramess@codeaurora.org>
  	spin_lock_bh(&ar->txmgmt_idr_lock);
  	msdu = idr_find(&ar->txmgmt_idr, tx_compl_param->desc_id);
  
-@@ -6119,6 +6119,7 @@ static int wmi_process_tx_comp(struct at
+@@ -6134,6 +6134,7 @@ static int wmi_process_tx_comp(struct at
  		ath11k_warn(ar->ab, "received mgmt tx compl for invalid msdu_id: %d\n",
  			    tx_compl_param->desc_id);
  		spin_unlock_bh(&ar->txmgmt_idr_lock);
@@ -59,7 +46,7 @@ Signed-off-by: Rameshkumar Sundaram <ramess@codeaurora.org>
  		return -ENOENT;
  	}
  
-@@ -6127,6 +6128,28 @@ static int wmi_process_tx_comp(struct at
+@@ -6142,6 +6143,28 @@ static int wmi_process_tx_comp(struct at
  
  	skb_cb = ATH11K_SKB_CB(msdu);
  	dma_unmap_single(ar->ab->dev, skb_cb->paddr, msdu->len, DMA_TO_DEVICE);
@@ -88,7 +75,7 @@ Signed-off-by: Rameshkumar Sundaram <ramess@codeaurora.org>
  
  	info = IEEE80211_SKB_CB(msdu);
  	memset(&info->status, 0, sizeof(info->status));
-@@ -6145,34 +6168,6 @@ static int wmi_process_tx_comp(struct at
+@@ -6160,34 +6183,6 @@ static int wmi_process_tx_comp(struct at
  	 */
  	info->status.rates[0].idx = -1;
  

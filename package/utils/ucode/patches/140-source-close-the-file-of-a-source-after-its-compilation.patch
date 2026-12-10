@@ -50,11 +50,9 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
  7 files changed, 237 insertions(+), 7 deletions(-)
  create mode 100644 tests/custom/04_modules/17_source_file_closed
 
-diff --git a/compiler.c b/compiler.c
-index 1f468cac..1f634d90 100644
 --- a/compiler.c
 +++ b/compiler.c
-@@ -3573,7 +3573,7 @@ uc_compiler_compile_module_source(uc_compiler_t *compiler, const char *modname,
+@@ -3573,7 +3573,7 @@ uc_compiler_compile_module_source(uc_com
  	};
  
  	size_t i, load_idx = 0, n_imports = 0;
@@ -63,7 +61,7 @@ index 1f468cac..1f634d90 100644
  	uc_value_t *import;
  	ssize_t slot;
  
-@@ -3600,17 +3600,32 @@ uc_compiler_compile_module_source(uc_compiler_t *compiler, const char *modname,
+@@ -3600,17 +3600,32 @@ uc_compiler_compile_module_source(uc_com
  	}
  
  	if (!loaded) {
@@ -98,7 +96,7 @@ index 1f468cac..1f634d90 100644
  			return false;
  
  		source->exports.offset = uc_compiler_get_exportnum(compiler) - source->exports.count;
-@@ -4141,6 +4156,14 @@ uc_compile(uc_parse_config_t *config, uc_source_t *source, char **errp)
+@@ -4141,6 +4156,14 @@ uc_compile(uc_parse_config_t *config, uc
  	if (!config)
  		config = &uc_default_parse_config;
  
@@ -113,7 +111,7 @@ index 1f468cac..1f634d90 100644
  	switch (uc_source_type_test(source)) {
  	case UC_SOURCE_TYPE_PLAIN:
  		prog = uc_compile_from_source(config, source, NULL, errp);
-@@ -4157,5 +4180,8 @@ uc_compile(uc_parse_config_t *config, uc_source_t *source, char **errp)
+@@ -4157,5 +4180,8 @@ uc_compile(uc_parse_config_t *config, uc
  		break;
  	}
  
@@ -122,8 +120,6 @@ index 1f468cac..1f634d90 100644
 +
  	return prog;
  }
-diff --git a/include/ucode/source.h b/include/ucode/source.h
-index 92011d8d..5a5cef00 100644
 --- a/include/ucode/source.h
 +++ b/include/ucode/source.h
 @@ -49,6 +49,9 @@ uc_source_put(uc_source_t *source) {
@@ -136,11 +132,9 @@ index 92011d8d..5a5cef00 100644
  __hidden void uc_source_line_next(uc_source_t *source);
  __hidden void uc_source_line_update(uc_source_t *source, size_t off);
  
-diff --git a/lib.c b/lib.c
-index a3d11d8d..a3330cb6 100644
 --- a/lib.c
 +++ b/lib.c
-@@ -125,16 +125,26 @@ source_filename(uc_source_t *src, uint32_t line)
+@@ -125,16 +125,26 @@ source_filename(uc_source_t *src, uint32
  bool
  uc_source_context_format(uc_stringbuf_t *buf, uc_source_t *src, size_t off, bool compact)
  {
@@ -169,7 +163,7 @@ index a3d11d8d..a3330cb6 100644
  
  	fseek(src->fp, 0, SEEK_SET);
  
-@@ -163,7 +173,10 @@ uc_source_context_format(uc_stringbuf_t *buf, uc_source_t *src, size_t off, bool
+@@ -163,7 +173,10 @@ uc_source_context_format(uc_stringbuf_t
  		eline += !truncated;
  	}
  
@@ -181,11 +175,9 @@ index a3d11d8d..a3330cb6 100644
  
  	return true;
  }
-diff --git a/program.c b/program.c
-index ec65d387..e5d34346 100644
 --- a/program.c
 +++ b/program.c
-@@ -701,6 +701,9 @@ read_sourceinfo(uc_source_t *input, uint32_t flags, char **errp, uc_program_t *p
+@@ -701,6 +701,9 @@ read_sourceinfo(uc_source_t *input, uint
  					fprintf(stderr, "Unable to open source file %s: %s\n", path, strerror(errno));
  					source = uc_source_new_buffer(path, xstrdup(""), 0);
  				}
@@ -195,8 +187,6 @@ index ec65d387..e5d34346 100644
  			}
  
  			if (!read_vector(input->fp, &source->lineinfo, "sourceinfo lineinfo", errp)) {
-diff --git a/source.c b/source.c
-index e23c24da..0ad3f85f 100644
 --- a/source.c
 +++ b/source.c
 @@ -16,11 +16,30 @@
@@ -296,9 +286,6 @@ index e23c24da..0ad3f85f 100644
  uc_source_t *
  uc_source_new_buffer(const char *name, char *buf, size_t len)
  {
-diff --git a/tests/custom/04_modules/17_source_file_closed b/tests/custom/04_modules/17_source_file_closed
-new file mode 100644
-index 00000000..de6e361f
 --- /dev/null
 +++ b/tests/custom/04_modules/17_source_file_closed
 @@ -0,0 +1,111 @@
@@ -413,8 +400,6 @@ index 00000000..de6e361f
 +relative, other directory: attempt to set property on null value, line 4, no source text
 +open files at the end: 0
 +-- End --
-diff --git a/types.c b/types.c
-index cdc39b88..b801d781 100644
 --- a/types.c
 +++ b/types.c
 @@ -370,7 +370,10 @@ ucv_free(uc_value_t *uv, bool retain)

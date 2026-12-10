@@ -64,7 +64,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  };
  
  /**
-@@ -2180,6 +2196,16 @@ static inline bool lockdep_vif_wiphy_mut
+@@ -2185,6 +2201,16 @@ static inline bool lockdep_vif_wiphy_mut
  			      lockdep_vif_wiphy_mutex_held(vif))
  
  /**
@@ -81,7 +81,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
   * enum ieee80211_key_flags - key flags
   *
   * These flags are used for communication about keys between the driver
-@@ -2892,6 +2918,8 @@ struct ieee80211_txq {
+@@ -2897,6 +2923,8 @@ struct ieee80211_txq {
   *	HW flag so drivers can opt in according to their own control, e.g. in
   *	testing.
   *
@@ -90,7 +90,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
   * @NUM_IEEE80211_HW_FLAGS: number of hardware flags, used for sizing arrays
   */
  enum ieee80211_hw_flags {
-@@ -2952,6 +2980,7 @@ enum ieee80211_hw_flags {
+@@ -2957,6 +2985,7 @@ enum ieee80211_hw_flags {
  	IEEE80211_HW_DISALLOW_PUNCTURING,
  	IEEE80211_HW_HANDLES_QUIET_CSA,
  	IEEE80211_HW_STRICT,
@@ -98,7 +98,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	/* keep last, obviously */
  	NUM_IEEE80211_HW_FLAGS
-@@ -3984,6 +4013,10 @@ struct ieee80211_prep_tx_info {
+@@ -3989,6 +4018,10 @@ struct ieee80211_prep_tx_info {
   *	non-MLO connections.
   *	The callback can sleep.
   *
@@ -109,7 +109,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
   * @prepare_multicast: Prepare for multicast filter configuration.
   *	This callback is optional, and its return value is passed
   *	to configure_filter(). This callback must be atomic.
-@@ -4569,6 +4602,9 @@ struct ieee80211_ops {
+@@ -4574,6 +4607,9 @@ struct ieee80211_ops {
  				  struct ieee80211_bss_conf *info,
  				  u64 changed);
  
@@ -131,7 +131,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
 --- a/net/mac80211/util.c
 +++ b/net/mac80211/util.c
-@@ -894,6 +894,22 @@ u32 ieee80211_chandef_radio_mask(struct
+@@ -897,6 +897,22 @@ u32 ieee80211_chandef_radio_mask(struct
  	return mask;
  }
  
@@ -208,7 +208,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		return -EINVAL;
 --- a/net/mac80211/sta_info.c
 +++ b/net/mac80211/sta_info.c
-@@ -2507,6 +2507,9 @@ sta_get_last_rx_stats(struct sta_info *s
+@@ -2509,6 +2509,9 @@ sta_get_last_rx_stats(struct sta_info *s
  
  	stats = &link_sta_info->rx_stats;
  
@@ -220,7 +220,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -1029,11 +1029,23 @@ ieee80211_tx_h_stats(struct ieee80211_tx
+@@ -1072,11 +1072,23 @@ ieee80211_tx_h_stats(struct ieee80211_tx
  {
  	struct sk_buff *skb;
  	int ac = -1;
@@ -244,18 +244,18 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		ac = skb_get_queue_mapping(skb);
  		tx->sta->deflink.tx_stats.bytes[ac] += skb->len;
  	}
-@@ -2917,7 +2929,9 @@ static struct sk_buff *ieee80211_build_h
+@@ -3019,7 +3031,9 @@ static struct sk_buff *ieee80211_build_h
+ 	}
  
  	if (unlikely(!multicast &&
- 		     (sk_requests_wifi_status(skb->sk) ||
--		      ctrl_flags & IEEE80211_TX_CTL_REQ_TX_STATUS)))
-+		     ctrl_flags & IEEE80211_TX_CTL_REQ_TX_STATUS) &&
+-		     (sk_requests_wifi_status(skb->sk) || cookie)))
++		     (sk_requests_wifi_status(skb->sk) || cookie) &&
 +		     !(ieee80211_hw_check(&local->hw, SUPPORTS_NSS_OFFLOAD) &&
 +		       ieee80211_is_data(fc) && !ieee80211_is_qos_nullfunc(fc))))
  		info_id = ieee80211_store_ack_skb(local, skb, &info_flags,
  						  cookie);
  
-@@ -4718,7 +4732,8 @@ static void ieee80211_8023_xmit(struct i
+@@ -4859,7 +4873,8 @@ static void ieee80211_8023_xmit(struct i
  			memcpy(IEEE80211_SKB_CB(seg), info, sizeof(*info));
  	}
  
@@ -265,19 +265,15 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		info->status_data = ieee80211_store_ack_skb(local, skb,
  							    &info->flags, NULL);
  		if (info->status_data)
-@@ -4726,8 +4741,10 @@ static void ieee80211_8023_xmit(struct i
- 	}
+@@ -4868,7 +4883,7 @@ static void ieee80211_8023_xmit(struct i
  
  	dev_sw_netstats_tx_add(dev, skbs, len);
--	sta->deflink.tx_stats.packets[queue] += skbs;
--	sta->deflink.tx_stats.bytes[queue] += len;
-+	if (!ieee80211_hw_check(&local->hw, SUPPORTS_NSS_OFFLOAD)) {
-+		sta->deflink.tx_stats.packets[queue] += skbs;
-+		sta->deflink.tx_stats.bytes[queue] += len;
-+	}
  
- 	ieee80211_tpt_led_trig_tx(local, len);
- 
+-	if (sta) {
++	if (sta && !ieee80211_hw_check(&local->hw, SUPPORTS_NSS_OFFLOAD)) {
+ 		sta->deflink.tx_stats.packets[queue] += skbs;
+ 		sta->deflink.tx_stats.bytes[queue] += len;
+ 	}
 --- a/net/wireless/util.c
 +++ b/net/wireless/util.c
 @@ -2740,6 +2740,9 @@ EXPORT_SYMBOL(cfg80211_link_sinfo_alloc_
@@ -292,7 +288,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  				gfp);
 --- a/net/mac80211/cfg.c
 +++ b/net/mac80211/cfg.c
-@@ -2984,7 +2984,7 @@ static int ieee80211_change_bss(struct w
+@@ -3003,7 +3003,7 @@ static int ieee80211_change_bss(struct w
  	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
  	struct ieee80211_link_data *link;
  	struct ieee80211_supported_band *sband;
@@ -301,7 +297,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	link = ieee80211_link_or_deflink(sdata, params->link_id, true);
  	if (IS_ERR(link))
-@@ -3034,6 +3034,8 @@ static int ieee80211_change_bss(struct w
+@@ -3053,6 +3053,8 @@ static int ieee80211_change_bss(struct w
  			sdata->flags |= IEEE80211_SDATA_DONT_BRIDGE_PACKETS;
  		else
  			sdata->flags &= ~IEEE80211_SDATA_DONT_BRIDGE_PACKETS;
@@ -310,7 +306,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		ieee80211_check_fast_rx_iface(sdata);
  	}
  
-@@ -3062,6 +3064,8 @@ static int ieee80211_change_bss(struct w
+@@ -3081,6 +3083,8 @@ static int ieee80211_change_bss(struct w
  
  	ieee80211_link_info_change_notify(sdata, link, changed);
  
@@ -347,7 +343,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  {
 --- a/net/mac80211/ieee80211_i.h
 +++ b/net/mac80211/ieee80211_i.h
-@@ -1941,6 +1941,8 @@ void ieee80211_vif_cfg_change_notify(str
+@@ -1945,6 +1945,8 @@ void ieee80211_vif_cfg_change_notify(str
  void ieee80211_link_info_change_notify(struct ieee80211_sub_if_data *sdata,
  				       struct ieee80211_link_data *link,
  				       u64 changed);

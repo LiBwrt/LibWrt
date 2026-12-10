@@ -442,7 +442,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  };
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -1276,9 +1276,10 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1281,9 +1281,10 @@ static int ath11k_htt_tlv_ppdu_stats_par
  					   void *data)
  {
  	struct htt_ppdu_stats_info *ppdu_info;
@@ -454,7 +454,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  
  	ppdu_info = data;
  
-@@ -1291,6 +1292,26 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1296,6 +1297,26 @@ static int ath11k_htt_tlv_ppdu_stats_par
  		}
  		memcpy((void *)&ppdu_info->ppdu_stats.common, ptr,
  		       sizeof(struct htt_ppdu_stats_common));
@@ -481,7 +481,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  		break;
  	case HTT_PPDU_STATS_TAG_USR_RATE:
  		if (len < sizeof(struct htt_ppdu_stats_user_rate)) {
-@@ -1323,6 +1344,7 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1328,6 +1349,7 @@ static int ath11k_htt_tlv_ppdu_stats_par
  						      peer_id);
  		if (cur_user < 0)
  			return -EINVAL;
@@ -489,7 +489,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  		user_stats = &ppdu_info->ppdu_stats.user_stats[cur_user];
  		user_stats->peer_id = peer_id;
  		user_stats->is_valid_peer_id = true;
-@@ -1351,44 +1373,30 @@ static int ath11k_htt_tlv_ppdu_stats_par
+@@ -1356,44 +1378,30 @@ static int ath11k_htt_tlv_ppdu_stats_par
  		       sizeof(struct htt_ppdu_stats_usr_cmpltn_ack_ba_status));
  		user_stats->tlv_flags |= BIT(tag);
  		break;
@@ -554,7 +554,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  	return 0;
  }
  
-@@ -1406,8 +1414,8 @@ ath11k_update_per_peer_tx_stats(struct a
+@@ -1411,8 +1419,8 @@ ath11k_update_per_peer_tx_stats(struct a
  	struct htt_ppdu_stats_common *common = &ppdu_stats->common;
  	int ret;
  	u8 flags, mcs, nss, bw, sgi, dcm, rate_idx = 0;
@@ -565,7 +565,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  	u32 tx_duration = 0;
  	u8 tid = HTT_PPDU_STATS_NON_QOS_TID;
  	bool is_ampdu = false;
-@@ -1438,6 +1446,11 @@ ath11k_update_per_peer_tx_stats(struct a
+@@ -1443,6 +1451,11 @@ ath11k_update_per_peer_tx_stats(struct a
  	mcs = HTT_USR_RATE_MCS(user_rate->rate_flags);
  	sgi = HTT_USR_RATE_GI(user_rate->rate_flags);
  	dcm = HTT_USR_RATE_DCM(user_rate->rate_flags);
@@ -577,7 +577,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  
  	/* Note: If host configured fixed rates and in some other special
  	 * cases, the broadcast/management frames are sent in different rates.
-@@ -1532,6 +1545,12 @@ ath11k_update_per_peer_tx_stats(struct a
+@@ -1537,6 +1550,12 @@ ath11k_update_per_peer_tx_stats(struct a
  		peer_stats->ba_fails =
  			HTT_USR_CMPLTN_LONG_RETRY(usr_stats->cmpltn_cmn.flags) +
  			HTT_USR_CMPLTN_SHORT_RETRY(usr_stats->cmpltn_cmn.flags);
@@ -590,7 +590,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  
  		if (ath11k_debugfs_is_extd_tx_stats_enabled(ar))
  			ath11k_debugfs_sta_add_tx_stats(arsta, peer_stats, rate_idx);
-@@ -1584,13 +1603,89 @@ struct htt_ppdu_stats_info *ath11k_dp_ht
+@@ -1589,13 +1608,89 @@ struct htt_ppdu_stats_info *ath11k_dp_ht
  	return ppdu_info;
  }
  
@@ -681,7 +681,7 @@ Signed-off-by: Miles Hu <milehu@codeaurora.org>
  	u8 pdev_id;
  	u32 ppdu_id, len;
  
-@@ -1625,6 +1720,47 @@ static int ath11k_htt_pull_ppdu_stats(st
+@@ -1630,6 +1725,47 @@ static int ath11k_htt_pull_ppdu_stats(st
  		goto out_unlock_data;
  	}
  
