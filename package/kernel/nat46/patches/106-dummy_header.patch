@@ -14,7 +14,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -2004,6 +2004,27 @@ done:
+@@ -2059,6 +2059,27 @@ done:
  
  
  
@@ -42,9 +42,9 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  static void ip6_update_csum(struct sk_buff * skb, struct ipv6hdr * ip6hdr, int do_atomic_frag)
  {
    u32 sum1=0;
-@@ -2267,6 +2288,11 @@ int nat46_ipv4_input(struct sk_buff *old
-     }
-     hdr4 = ip_hdr(old_skb);
+@@ -2348,6 +2369,11 @@ int nat46_ipv4_input(struct sk_buff *old
+     v4packet_l3size = hdr4->ihl << 2;
+     l4_payload_len = ntohs(hdr4->tot_len) - v4packet_l3size;
      check_for_l4 = 1;
 +    if (add_dummy_header) {
 +      if (0 == (ntohs(hdr4->frag_off) & IP_DF)) {
@@ -66,7 +66,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  #define IPV6HDRSIZE 40
  #define IPV4HDRSIZE 20
  #define IPV6V4HDRDELTA (IPV6HDRSIZE - IPV4HDRSIZE)
-@@ -110,5 +113,6 @@ int xlate_6_to_4(struct net_device *dev,
+@@ -112,5 +115,6 @@ int xlate_6_to_4(struct net_device *dev,
  int xlate_4_to_6(struct net_device *dev, struct iphdr *hdr4, uint16_t sport, uint16_t dport, void *v6saddr, void *v6daddr);
  bool nat46_get_rule_config(struct net_device *dev, nat46_xlate_rulepair_t **nat46_rule_pair, int *count);
  int nat46_get_npairs(struct net_device *dev);
@@ -76,7 +76,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  #endif
 --- a/nat46/modules/nat46-module.c
 +++ b/nat46/modules/nat46-module.c
-@@ -59,12 +59,16 @@ MODULE_AUTHOR("Andrew Yourtchenko <ayour
+@@ -60,12 +60,16 @@ MODULE_AUTHOR("Andrew Yourtchenko <ayour
  MODULE_DESCRIPTION("NAT46 stateless translation");
  
  int debug = 0;

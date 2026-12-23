@@ -14,7 +14,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -31,6 +31,7 @@
+@@ -32,6 +32,7 @@
  
  #include "nat46-glue.h"
  #include "nat46-core.h"
@@ -22,7 +22,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  #include "nat46-module.h"
  
  static void
-@@ -2249,6 +2250,73 @@ static uint16_t xlate_pkt_in_err_v4_to_v
+@@ -2319,6 +2320,73 @@ static uint16_t xlate_pkt_in_err_v4_to_v
  	return 1;
  }
  
@@ -96,7 +96,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  int nat46_ipv4_input(struct sk_buff *old_skb) {
    nat46_instance_t *nat46 = get_nat46_instance(old_skb);
    nat46_xlate_rulepair_t apair;
-@@ -2381,9 +2449,34 @@ int nat46_ipv4_input(struct sk_buff *old
+@@ -2484,9 +2552,34 @@ int nat46_ipv4_input(struct sk_buff *old
  
    if (add_frag_header) {
      struct frag_hdr *fh = (struct frag_hdr*)(hdr6 + 1);

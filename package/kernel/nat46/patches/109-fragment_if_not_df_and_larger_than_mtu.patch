@@ -14,9 +14,9 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -2356,10 +2356,11 @@ int nat46_ipv4_input(struct sk_buff *old
-     }
-     hdr4 = ip_hdr(old_skb);
+@@ -2437,10 +2437,11 @@ int nat46_ipv4_input(struct sk_buff *old
+     v4packet_l3size = hdr4->ihl << 2;
+     l4_payload_len = ntohs(hdr4->tot_len) - v4packet_l3size;
      check_for_l4 = 1;
 -    if (add_dummy_header) {
 -      if (0 == (ntohs(hdr4->frag_off) & IP_DF)) {
