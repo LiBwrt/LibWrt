@@ -20,7 +20,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -885,6 +885,14 @@ static void *add_offset(void *ptr, u16 o
+@@ -898,6 +898,14 @@ static void *add_offset(void *ptr, u16 o
    return (((char *)ptr)+offset);
  }
  
@@ -35,7 +35,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  
  /* FIXME: traverse the headers properly */
  static void *get_next_header_ptr6(void *pv6, int v6_len) {
-@@ -1228,10 +1236,14 @@ static void nat46_fixup_icmp6_paramprob(
+@@ -1250,10 +1258,14 @@ static void nat46_fixup_icmp6_paramprob(
                            16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, -1 };
    u32 *pptr6 = icmp6_parameter_ptr(icmp6h);
    u8 *pptr4 = icmp_parameter_ptr((struct icmphdr *)icmp6h);
@@ -51,7 +51,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
      case 0:
        if(*pptr6 < sizeof(ptr6_4)/sizeof(ptr6_4[0])) {
          new_pptr = ptr6_4[*pptr6];
-@@ -1240,27 +1252,21 @@ static void nat46_fixup_icmp6_paramprob(
+@@ -1262,27 +1274,21 @@ static void nat46_fixup_icmp6_paramprob(
            *pptr4 = 0xff & new_pptr;
            update_icmp6_type_code(nat46, icmp6h, 12, 0);
            len = xlate_payload6_to4(nat46, (icmp6h + 1), get_next_header_ptr6((icmp6h + 1), len), len, &icmp6h->icmp6_cksum, ptailTruncSize);
@@ -86,7 +86,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  /* Fixup ICMP6->ICMP before IP header translation, according to http://tools.ietf.org/html/rfc6145 */
  
  static void nat46_fixup_icmp6(nat46_instance_t *nat46, struct ipv6hdr *ip6h, struct icmp6hdr *icmp6h, struct sk_buff *old_skb, int *ptailTruncSize) {
-@@ -1315,17 +1321,19 @@ static int ip6_input_not_interested(nat4
+@@ -1337,17 +1343,19 @@ static int ip6_input_not_interested(nat4
    return 0;
  }
  
@@ -109,7 +109,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    /*
     * Set the Type to 4, and adjust the
     * ICMP checksum both to take the type/code change into account
-@@ -1369,27 +1377,32 @@ static uint16_t nat46_fixup_icmp_paramet
+@@ -1391,27 +1399,32 @@ static uint16_t nat46_fixup_icmp_paramet
    static int ptr4_6[] = { 0, 1, 4, 4, -1, -1, -1, -1, 7, 6, -1, -1, 8, 8, 8, 8, 24, 24, 24, 24, -1 };
    u8 *icmp_pptr = icmp_parameter_ptr(icmph);
    u32 *icmp6_pptr = icmp6_parameter_ptr((struct icmp6hdr *)icmph);
@@ -148,7 +148,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    /*
     *    Translate the Code as
     *    described below, set the Type to 1, and adjust the ICMP
-@@ -1453,16 +1466,20 @@ static uint16_t nat46_fixup_icmp_dest_un
+@@ -1475,16 +1488,20 @@ static uint16_t nat46_fixup_icmp_dest_un
    u32 *pptr6 = icmp6_parameter_ptr((struct icmp6hdr *)icmph);
    u16 *pmtu = ((u16 *)icmph) + 3; /* IPv4-compatible MTU value is 16 bit */
  
@@ -170,7 +170,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
      case 3:
        icmph->code = 4;
        break;
-@@ -1512,13 +1529,15 @@ static uint16_t nat46_fixup_icmp_dest_un
+@@ -1534,13 +1551,16 @@ static uint16_t nat46_fixup_icmp_dest_un
        break;
      default:
        iph->protocol = NEXTHDR_NONE;
@@ -181,15 +181,15 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  }
  
  /* Fixup ICMP->ICMP6 before IP header translation, according to http://tools.ietf.org/html/rfc6145 */
--
+ 
 -static uint16_t nat46_fixup_icmp(nat46_instance_t *nat46, struct iphdr *iph, struct sk_buff *old_skb) {
 +static uint16_t nat46_fixup_icmp(nat46_instance_t *nat46, struct iphdr *iph,
 +			struct sk_buff *old_skb, uint16_t *sport, uint16_t *dport)
 +{
-   struct icmphdr *icmph = (struct icmphdr *)(iph+1);
+   /* iph->ihl is checked inside ip4_input_not_interested to be sane */
+   struct icmphdr *icmph = (struct icmphdr *)((u8 *)iph + (iph->ihl << 2));
    uint16_t ret = 0;
- 
-@@ -1527,22 +1546,22 @@ static uint16_t nat46_fixup_icmp(nat46_i
+@@ -1550,22 +1570,22 @@ static uint16_t nat46_fixup_icmp(nat46_i
    switch(icmph->type) {
      case ICMP_ECHO:
        icmph->type = ICMPV6_ECHO_REQUEST;
@@ -217,7 +217,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
        break;
      default:
        /* Silently drop. */
-@@ -1562,11 +1581,13 @@ static int pairs_xlate_v6_to_v4_outer(na
+@@ -1585,11 +1605,13 @@ static int pairs_xlate_v6_to_v4_outer(na
  
      if(-1 == xlate_dst) {
        if (xlate_v6_to_v4(nat46, &apair->local, &ip6h->daddr, pv4daddr)) {
@@ -231,7 +231,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
          xlate_src = ipair;
        }
      }
-@@ -1677,6 +1698,7 @@ int nat46_ipv6_input(struct sk_buff *old
+@@ -1712,6 +1734,7 @@ int nat46_ipv6_input(struct sk_buff *old
    }
  
    if(!pairs_xlate_v6_to_v4_outer(nat46, ip6h, proto, &v4saddr, &v4daddr)) {
@@ -239,7 +239,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
      goto done;
    }
  
-@@ -1844,11 +1866,13 @@ static int pairs_xlate_v4_to_v6_outer(na
+@@ -1927,11 +1950,13 @@ static int pairs_xlate_v4_to_v6_outer(na
  
      if(-1 == xlate_src) {
        if(xlate_v4_to_v6(nat46, &apair->local, &hdr4->saddr, v6saddr, sport)) {
@@ -253,7 +253,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
          xlate_dst = ipair;
        }
      }
-@@ -1877,10 +1901,145 @@ int xlate_4_to_6(struct net_device *dev,
+@@ -1960,10 +1985,145 @@ int xlate_4_to_6(struct net_device *dev,
  }
  EXPORT_SYMBOL(xlate_4_to_6);
  
@@ -400,10 +400,10 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  
    int err = 0;
    int tclass = 0;
-@@ -1939,9 +2098,10 @@ int nat46_ipv4_input(struct sk_buff *old
- 	break;
+@@ -2047,9 +2207,10 @@ int nat46_ipv4_input(struct sk_buff *old
+ 	  nat46debug(0, "[nat46] Len short for ICMPv4 header");
+ 	  goto done;
  	}
-       case IPPROTO_ICMP:
 -	sport = dport = nat46_fixup_icmp(nat46, hdr4, old_skb);
 -	having_l4 = 1;
 -	break;

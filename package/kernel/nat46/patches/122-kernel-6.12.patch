@@ -1,6 +1,6 @@
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -209,7 +209,7 @@ static inline void nat46_swap(nat46_xlat
+@@ -208,7 +208,7 @@ static inline void nat46_swap(nat46_xlat
  /*
   * Sort rule pairs based on prefix length.
   */
@@ -9,7 +9,7 @@
  	int i, j;
  	int nelem = nat46->npairs;
  	nat46_xlate_rulepair_t *array = NULL;
-@@ -256,7 +256,7 @@ void nat46_sort_rule_array(nat46_instanc
+@@ -255,7 +255,7 @@ void nat46_sort_rule_array(nat46_instanc
  	}
  }
  
@@ -18,7 +18,7 @@
  {
  	if (rule.style == NAT46_XLATE_RFC6052) {
  		if (!((rule.v6_pref_len == 32) || (rule.v6_pref_len == 40) ||
-@@ -269,7 +269,7 @@ bool nat46_validate_RFC6052_style(nat46_
+@@ -268,7 +268,7 @@ bool nat46_validate_RFC6052_style(nat46_
  	return true;
  }
  
@@ -27,7 +27,7 @@
  {
  	int psid_len;
  	if (rule.style == NAT46_XLATE_MAP) {
-@@ -296,7 +296,7 @@ bool nat46_validate_MAP_style(nat46_inst
+@@ -295,7 +295,7 @@ bool nat46_validate_MAP_style(nat46_inst
  	return true;
  }
  
@@ -36,7 +36,7 @@
  {
  	if (!nat46_validate_RFC6052_style(nat46, apair->local)) {
  		return -1;
-@@ -999,7 +999,7 @@ static __sum16 csum_ipv6_unmagic(nat46_i
+@@ -998,7 +998,7 @@ static __sum16 csum_ipv6_unmagic(nat46_i
  }
  
  /* Update UDP with incremental checksum */
@@ -45,7 +45,7 @@
      uint32_t sum;
      sum = csum_partial(ip6hdr->saddr.s6_addr16, 2 * sizeof(ip6hdr->saddr), ~csum);
      sum = ((sum >> 16) & 0xffff) + (sum & 0xffff);
-@@ -1008,7 +1008,7 @@ __sum16 csum_ipv6_udp_remagic(struct ipv
+@@ -1007,7 +1007,7 @@ __sum16 csum_ipv6_udp_remagic(struct ipv
  }
  
  /* Undo the IPv4 pseudoheader inclusion into the checksum */
@@ -54,7 +54,7 @@
                          u32 csum) {
    u32 s;
    uint32_t addr_csum;
-@@ -1049,7 +1049,7 @@ static void *add_offset(void *ptr, u16 o
+@@ -1048,7 +1048,7 @@ static void *add_offset(void *ptr, u16 o
    return (((char *)ptr)+offset);
  }
  
@@ -63,7 +63,7 @@
    *((__be16 *)ip6h) = htons((6 << 12) | (iph->tos << 4));	/* Version, Traffic Class */
    memset(&(ip6h->flow_lbl), 0, sizeof(ip6h->flow_lbl));		/* Flowlabel */
    ip6h->payload_len = htons(ntohs(iph->tot_len) - IPV4HDRSIZE);
-@@ -1104,7 +1104,7 @@ static u16 rechecksum16(void *p, int cou
+@@ -1103,7 +1103,7 @@ static u16 rechecksum16(void *p, int cou
    return csum;
  }
  
@@ -72,7 +72,7 @@
  	int ipair = 0;
  	nat46_xlate_rulepair_t *apair = NULL;
  	uint32_t mask = 0;
-@@ -1567,6 +1567,135 @@ static int ip6_input_not_interested(nat4
+@@ -1575,6 +1575,135 @@ static int ip6_input_not_interested(nat4
    return 0;
  }
  
@@ -208,7 +208,7 @@
  static uint16_t nat46_fixup_icmp_time_exceeded(nat46_instance_t *nat46, struct iphdr *iph,
  			struct icmphdr *icmph, struct sk_buff *old_skb, uint16_t *sport, uint16_t *dport) {
    /*
-@@ -2187,135 +2316,6 @@ int xlate_4_to_6(struct net_device *dev,
+@@ -2252,135 +2381,6 @@ int xlate_4_to_6(struct net_device *dev,
  }
  EXPORT_SYMBOL(xlate_4_to_6);
  

@@ -13,7 +13,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -1516,7 +1516,6 @@ static uint16_t nat46_fixup_icmp_dest_un
+@@ -1538,7 +1538,6 @@ static uint16_t nat46_fixup_icmp_dest_un
    return 0;
  }
  
@@ -21,7 +21,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  /* Fixup ICMP->ICMP6 before IP header translation, according to http://tools.ietf.org/html/rfc6145 */
  
  static uint16_t nat46_fixup_icmp(nat46_instance_t *nat46, struct iphdr *iph, struct sk_buff *old_skb) {
-@@ -1598,6 +1597,10 @@ static int pairs_xlate_v6_to_v4_outer(na
+@@ -1621,6 +1620,10 @@ static int pairs_xlate_v6_to_v4_outer(na
    return ( (xlate_src >= 0) && (xlate_dst >= 0) );
  }
  
@@ -32,7 +32,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  
  int nat46_ipv6_input(struct sk_buff *old_skb) {
    struct ipv6hdr *ip6h = ipv6_hdr(old_skb);
-@@ -1752,6 +1755,10 @@ int nat46_ipv6_input(struct sk_buff *old
+@@ -1820,6 +1823,10 @@ int nat46_ipv6_input(struct sk_buff *old
  
    nat46debug(5, "about to send v4 packet, flags: %02x",  IPCB(new_skb)->flags);
    nat46_netdev_count_xmit(new_skb, old_skb->dev);
@@ -43,7 +43,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    netif_rx(new_skb);
  
    /* TBD: should copy be released here? */
-@@ -1865,6 +1872,10 @@ static int pairs_xlate_v4_to_v6_outer(na
+@@ -1948,6 +1955,10 @@ static int pairs_xlate_v4_to_v6_outer(na
    return 0;
  }
  
@@ -54,7 +54,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  
  int nat46_ipv4_input(struct sk_buff *old_skb) {
    nat46_instance_t *nat46 = get_nat46_instance(old_skb);
-@@ -2005,6 +2016,10 @@ int nat46_ipv4_input(struct sk_buff *old
+@@ -2121,6 +2132,10 @@ int nat46_ipv4_input(struct sk_buff *old
  
    nat46debug(5, "about to send v6 packet, flags: %02x",  IP6CB(new_skb)->flags);
    nat46_netdev_count_xmit(new_skb, old_skb->dev);
@@ -65,7 +65,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    netif_rx(new_skb);
  
  done:
-@@ -2012,4 +2027,22 @@ done:
+@@ -2128,3 +2143,22 @@ done:
    return err;
  }
  
@@ -74,7 +74,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 +	return nat46->npairs;
 +}
 +EXPORT_SYMBOL(nat46_get_npairs);
- 
++
 +bool nat46_get_rule_config(struct net_device *dev, nat46_xlate_rulepair_t **nat46_rule_pair, int *count) {
 +	nat46_instance_t *nat46 = netdev_nat46_instance(dev);
 +	if (nat46->npairs < 1) {
@@ -117,8 +117,8 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    nat46_xlate_rule_t local;
    nat46_xlate_rule_t remote;
  } nat46_xlate_rulepair_t;
-@@ -82,4 +82,9 @@ nat46_instance_t *get_nat46_instance(str
- nat46_instance_t *alloc_nat46_instance(int npairs, nat46_instance_t *old, int from_ipair, int to_ipair, int remove_ipair);
+@@ -84,4 +84,9 @@ nat46_instance_t *alloc_nat46_instance(i
+ nat46_instance_t *nat46_swap_instance(nat46_instance_t **slot, nat46_instance_t *new_nat46);
  void release_nat46_instance(nat46_instance_t *nat46);
  
 +int xlate_6_to_4(struct net_device *dev, struct ipv6hdr *ip6h, uint16_t proto, __u32 *pv4saddr, __u32 *pv4daddr);
@@ -164,8 +164,8 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  void *netdev_nat46_instance(struct net_device *dev) {
  	nat46_netdev_priv_t *priv = netdev_priv(dev);
  	return priv->nat46;
-@@ -175,6 +189,11 @@ static int nat46_netdev_create(struct ne
- 	printk("nat46: netdevice nat46 '%s' created successfully.\n", devname);
+@@ -179,6 +193,11 @@ static int nat46_netdev_create(struct ne
+ 	pr_info("nat46: netdevice nat46 '%s' created successfully.\n", devname);
  	kfree(devname);
  
 +	/*
@@ -176,13 +176,13 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  	return 0;
  
  err_register_dev:
-@@ -191,10 +210,24 @@ static void nat46_netdev_destroy(struct
+@@ -195,10 +214,24 @@ static void nat46_netdev_destroy(struct
  	netif_stop_queue(dev);
  	netdev_nat46_set_instance(dev, NULL);
  	unregister_netdev(dev);
 +	radix_tree_delete(&netdev_tree, dev->ifindex);
  	free_netdev(dev);
- 	printk("nat46: Destroying nat46 device.\n");
+ 	pr_info("nat46: Destroying nat46 device.\n");
  }
  
 +bool is_map_t_dev(struct net_device *dev)
@@ -199,8 +199,8 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 +EXPORT_SYMBOL(is_map_t_dev);
 +
  static int is_nat46(struct net_device *dev) {
- 	nat46_netdev_priv_t *priv = netdev_priv(dev);
- 	return (priv && (NAT46_DEVICE_SIGNATURE == priv->sig));
+ 	nat46_netdev_priv_t *priv;
+ 	if (dev->netdev_ops != &nat46_netdev_ops) {
 --- a/nat46/modules/nat46-netdev.h
 +++ b/nat46/modules/nat46-netdev.h
 @@ -26,3 +26,6 @@ void nat64_show_all_configs(struct net *

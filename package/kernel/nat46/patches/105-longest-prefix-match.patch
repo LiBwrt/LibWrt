@@ -16,35 +16,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 
 --- a/nat46/modules/nat46-core.c
 +++ b/nat46/modules/nat46-core.c
-@@ -129,6 +129,13 @@ static int try_parse_ipv6_prefix(struct
-     *arg_plen++ = 0;
-     if (pref_len) {
-       *pref_len = simple_strtol(arg_plen, NULL, 10);
-+
-+      /*
-+       * ipv6 prefix should be <= 128
-+       */
-+      if (*pref_len > IPV6_BITS_MAX) {
-+        return -1;
-+      }
-     }
-   }
-   err = (1 != in6_pton(arg, -1, (u8 *)pref, '\0', NULL));
-@@ -142,6 +149,13 @@ static int try_parse_ipv4_prefix(u32 *v4
-     *arg_plen++ = 0;
-     if (pref_len) {
-       *pref_len = simple_strtol(arg_plen, NULL, 10);
-+
-+      /*
-+       * ipv4 prefix len should be <= 32
-+       */
-+      if (*pref_len > IPV4_BITS_MAX) {
-+        return -1;
-+      }
-     }
-   }
-   err = (1 != in4_pton(arg, -1, (u8 *)v4addr, '/', NULL));
-@@ -184,11 +198,127 @@ static int try_parse_rule_arg(nat46_xlat
+@@ -197,11 +197,127 @@ static int try_parse_rule_arg(nat46_xlat
    return err;
  }
  
@@ -133,7 +105,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 +			nat46debug(3, "EA-length should not exceed 48");
 +			return false;
 +		}
- 
++
 +		if (rule.v4_pref_len + rule.ea_len > IPV4_BITS_MAX) {
 +			psid_len = rule.ea_len - (IPV4_BITS_MAX - rule.v4_pref_len);
 +		} else {
@@ -147,7 +119,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 +	}
 +	return true;
 +}
-+
+ 
 +int nat46_validate_ipair_config(nat46_instance_t *nat46, nat46_xlate_rulepair_t *apair)
 +{
 +	if (!nat46_validate_RFC6052_style(nat46, apair->local)) {
@@ -175,7 +147,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  int nat46_set_ipair_config(nat46_instance_t *nat46, int ipair, char *buf, int count) {
    char *tail = buf;
    char *arg_name;
-@@ -218,7 +348,18 @@ int nat46_set_ipair_config(nat46_instanc
+@@ -231,7 +347,18 @@ int nat46_set_ipair_config(nat46_instanc
        err = try_parse_rule_arg(&apair->remote, arg_name, &tail);
      }
    }
@@ -195,7 +167,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  }
  
  int nat46_set_config(nat46_instance_t *nat46, char *buf, int count) {
-@@ -941,9 +1082,94 @@ static u16 rechecksum16(void *p, int cou
+@@ -954,9 +1081,94 @@ static u16 rechecksum16(void *p, int cou
    return csum;
  }
  
@@ -293,7 +265,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  }
  
  static void pairs_xlate_v6_to_v4_inner(nat46_instance_t *nat46, struct ipv6hdr *ip6h, __u32 *pv4saddr, __u32 *pv4daddr) {
-@@ -952,31 +1178,24 @@ static void pairs_xlate_v6_to_v4_inner(n
+@@ -965,31 +1177,24 @@ static void pairs_xlate_v6_to_v4_inner(n
    int xlate_src = -1;
    int xlate_dst = -1;
  
@@ -341,7 +313,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  }
  
  /*
-@@ -1570,40 +1789,31 @@ static uint16_t nat46_fixup_icmp(nat46_i
+@@ -1594,40 +1799,31 @@ static uint16_t nat46_fixup_icmp(nat46_i
    return ret;
  }
  
@@ -396,7 +368,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
          nat46debug(1, "[nat46] Could not translate remote address v6->v4, ipair %d, for ICMP6 use dest addr", ipair);
          *pv4saddr = *pv4daddr;
          xlate_src = xlate_dst;
-@@ -1619,12 +1829,14 @@ static int pairs_xlate_v6_to_v4_outer(na
+@@ -1643,12 +1839,14 @@ static int pairs_xlate_v6_to_v4_outer(na
  }
  
  int xlate_6_to_4(struct net_device *dev, struct ipv6hdr *ip6h, uint16_t proto, __u32 *pv4saddr, __u32 *pv4daddr) {
@@ -412,7 +384,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    nat46_instance_t *nat46 = get_nat46_instance(old_skb);
    uint16_t proto;
    uint16_t frag_off;
-@@ -1697,7 +1909,7 @@ int nat46_ipv6_input(struct sk_buff *old
+@@ -1733,7 +1931,7 @@ int nat46_ipv6_input(struct sk_buff *old
      check_for_l4 = 1;
    }
  
@@ -421,7 +393,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
      nat46debug(0, "[nat46] Could not translate v6->v4");
      goto done;
    }
-@@ -1855,56 +2067,44 @@ static int ip4_input_not_interested(nat4
+@@ -1939,56 +2137,44 @@ static int ip4_input_not_interested(nat4
    return 0;
  }
  
@@ -501,7 +473,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
   */
  int pairs_xlate_v4_to_v6_inner(nat46_instance_t *nat46, struct iphdr *iph,
  		uint16_t sport, uint16_t dport, void *v6saddr, void *v6daddr) {
-@@ -1913,35 +2113,27 @@ int pairs_xlate_v4_to_v6_inner(nat46_ins
+@@ -1997,35 +2183,27 @@ int pairs_xlate_v4_to_v6_inner(nat46_ins
  	int xlate_src = -1;
  	int xlate_dst = -1;
  
@@ -556,7 +528,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  	return 0;
  }
  
-@@ -2038,6 +2230,7 @@ static uint16_t xlate_pkt_in_err_v4_to_v
+@@ -2122,6 +2300,7 @@ static uint16_t xlate_pkt_in_err_v4_to_v
  
  int nat46_ipv4_input(struct sk_buff *old_skb) {
    nat46_instance_t *nat46 = get_nat46_instance(old_skb);
@@ -564,7 +536,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
    struct sk_buff *new_skb;
    uint16_t sport = 0, dport = 0, ret = 0;
  
-@@ -2115,7 +2308,7 @@ int nat46_ipv4_input(struct sk_buff *old
+@@ -2224,7 +2403,7 @@ int nat46_ipv4_input(struct sk_buff *old
      having_l4 = 1;
    }
  
@@ -624,7 +596,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  int nat46_ipv6_input(struct sk_buff *old_skb);
 --- a/nat46/modules/nat46-netdev.c
 +++ b/nat46/modules/nat46-netdev.c
-@@ -285,7 +285,14 @@ int nat46_insert(struct net *net, char *
+@@ -293,7 +293,14 @@ int nat46_insert(struct net *net, char *
  	int ret = -1;
  	if(dev) {
  		nat46_instance_t *nat46 = netdev_nat46_instance(dev);
@@ -632,11 +604,11 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
 +		nat46_instance_t *nat46_new;
 +
 +		if(nat46->npairs == NUM_RULE_PAIRS_MAX) {
-+			printk("Could not insert a new rule on device %s\n", devname);
++			pr_err("Could not insert a new rule on device %s\n", devname);
 +			return ret;
 +		}
 +
 +		nat46_new = alloc_nat46_instance(nat46->npairs+1, nat46, 0, 1, -1);
  		if(nat46_new) {
- 			netdev_nat46_set_instance(dev, nat46_new);
- 			ret = nat46_set_ipair_config(nat46_new, 0, buf, strlen(buf));
+ 			/* Parse the new rule into nat46_new before the
+ 			 * packet path can see it, and publish it only if

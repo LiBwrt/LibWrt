@@ -126,7 +126,7 @@ Signed-off-by: Pavithra R <pavir@codeaurora.org>
  void *netdev_nat46_instance(struct net_device *dev) {
  	nat46_netdev_priv_t *priv = netdev_priv(dev);
  	return priv->nat46;
-@@ -128,6 +175,7 @@ static void nat46_netdev_setup(struct ne
+@@ -132,6 +179,7 @@ static void nat46_netdev_setup(struct ne
  	priv->nat46 = nat46;
  
  	dev->netdev_ops = &nat46_netdev_ops;
