@@ -636,7 +636,7 @@
  	return 0;
  
  nofrags:
-@@ -5179,6 +5398,17 @@ static void skb_extensions_init(void) {}
+@@ -5184,6 +5403,17 @@ static void skb_extensions_init(void) {}
  
  void __init skb_init(void)
  {
@@ -654,7 +654,7 @@
  	net_hotdata.skbuff_cache = kmem_cache_create_usercopy("skbuff_head_cache",
  					      sizeof(struct sk_buff),
  					      0,
-@@ -5204,6 +5434,7 @@ void __init skb_init(void)
+@@ -5209,6 +5439,7 @@ void __init skb_init(void)
  						SKB_SMALL_HEAD_HEADROOM,
  						NULL);
  	skb_extensions_init();
@@ -662,7 +662,7 @@
  }
  
  static int
-@@ -6810,6 +7041,7 @@ static int pskb_carve_inside_header(stru
+@@ -6815,6 +7046,7 @@ static int pskb_carve_inside_header(stru
  	if (skb_pfmemalloc(skb))
  		gfp_mask |= __GFP_MEMALLOC;
  
@@ -670,7 +670,7 @@
  	data = kmalloc_reserve(&size, gfp_mask, NUMA_NO_NODE, NULL);
  	if (!data)
  		return -ENOMEM;
-@@ -6840,7 +7072,7 @@ static int pskb_carve_inside_header(stru
+@@ -6845,7 +7077,7 @@ static int pskb_carve_inside_header(stru
  			skb_frag_ref(skb, i);
  		if (skb_has_frag_list(skb))
  			skb_clone_fraglist(skb);
@@ -679,7 +679,7 @@
  	} else {
  		/* we can reuse existing recount- all we did was
  		 * relocate values
-@@ -6933,6 +7165,7 @@ static int pskb_carve_inside_nonlinear(s
+@@ -6938,6 +7170,7 @@ static int pskb_carve_inside_nonlinear(s
  	if (skb_pfmemalloc(skb))
  		gfp_mask |= __GFP_MEMALLOC;
  
@@ -687,7 +687,7 @@
  	data = kmalloc_reserve(&size, gfp_mask, NUMA_NO_NODE, NULL);
  	if (!data)
  		return -ENOMEM;
-@@ -6987,7 +7220,7 @@ static int pskb_carve_inside_nonlinear(s
+@@ -6992,7 +7225,7 @@ static int pskb_carve_inside_nonlinear(s
  	}
  	if (skb_zcopy(skb))
  		net_zcopy_get(skb_zcopy(skb));
