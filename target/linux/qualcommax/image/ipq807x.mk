@@ -361,6 +361,29 @@ define Device/netgear_wax630
 endef
 TARGET_DEVICES += netgear_wax630
 
+define Device/oppo_ckb01
+	$(call Device/FitImage)
+	DEVICE_VENDOR := OPPO
+	DEVICE_MODEL := CKB01 (SoftBank Air 5)
+	SOC := ipq8072
+	DEVICE_DTS_CONFIG := config@1
+	DEVICE_DTS_DELIMITER := @
+	# USB / SDX55-NAND FIT + rootfs bring-up: no SPI-NOR sysupgrade image.
+	IMAGES :=
+	DEVICE_PACKAGES := ipq-wifi-oppo_ckb01 ath11k-firmware-ipq8074 \
+		kmod-ath11k-ahb kmod-mhi-pci-generic kmod-mhi-wwan-ctrl \
+		kmod-mhi-net kmod-qrtr-mhi kmod-rmnet kmod-rmnet-nss \
+		-kmod-ath11k-pci -kmod-dsa -kmod-dsa-qca8k \
+		-kmod-phy-aquantia -kmod-phy-qca83xx \
+		-kmod-qca-nss-drv-eogremgr -kmod-qca-nss-drv-gre \
+		-kmod-qca-nss-drv-l2tpv2 -kmod-qca-nss-drv-lag-mgr \
+		-kmod-qca-nss-drv-map-t -kmod-qca-nss-drv-match \
+		-kmod-qca-nss-drv-mirror -kmod-qca-nss-drv-pptp \
+		-kmod-qca-nss-drv-tun6rd -kmod-qca-nss-drv-tunipip6 \
+		-kmod-qca-nss-drv-vxlanmgr -kmod-qca-nss-drv-wifi-meshmgr
+endef
+TARGET_DEVICES += oppo_ckb01
+
 define Device/prpl_haze
 	$(call Device/FitImage)
 	$(call Device/EmmcImage)

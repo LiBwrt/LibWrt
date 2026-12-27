@@ -14,6 +14,7 @@ ipq807x_setup_interfaces()
 	aliyun,ap8220|\
 	verizon,cr1000a|\
 	edgecore,eap102|\
+	oppo,ckb01|\
 	tplink,deco-x80-5g|\
 	yuncore,ax880|\
 	zte,mf269|\
