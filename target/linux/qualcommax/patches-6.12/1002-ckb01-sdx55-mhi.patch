@@ -1,0 +1,572 @@
+From: baiyunquan <liaic@outlook.com>
+Subject: [PATCH] bus: mhi: add board-guarded self-boot support for OPPO CKB01 SDX55
+
+OPPO CKB01 (SoftBank Air 5) integrates an SDX55 modem over PCIe that
+self-boots from its own NAND rather than host-downloading SBL, requires
+14-slot OEM event rings with deferred network channel prepare on
+ndo_open, exposes an additional QMI1 control channel, and must inhibit
+automatic MHI/PCI runtime resets while preserving first-fault evidence.
+
+All behavioral changes in pci_generic.c, main.c, pm.c, and mhi_net.c are
+strictly gated behind of_machine_is_compatible("oppo,ckb01") and PCI
+vendor/device/subsystem IDs (17cb:0306 / 17cb:010c), leaving every other
+board and MHI modem completely unchanged.
+
+Signed-off-by: baiyunquan <liaic@outlook.com>
+
+--- a/drivers/bus/mhi/host/main.c
++++ b/drivers/bus/mhi/host/main.c
+@@ -173,6 +173,11 @@ void mhi_soc_reset(struct mhi_controller *mhi_cntrl)
+ 	int __maybe_unused ret;
+ 	u32 tmp;
+ 
++	if (mhi_cntrl->no_auto_recovery) {
++		if (mhi_cntrl->fault_cb)
++			mhi_cntrl->fault_cb(mhi_cntrl, "SoC reset request blocked");
++		return;
++	}
+ 	if (mhi_cntrl->reset) {
+ 		mhi_cntrl->reset(mhi_cntrl);
+ 		return;
+--- a/drivers/bus/mhi/host/pci_generic.c
++++ b/drivers/bus/mhi/host/pci_generic.c
+@@ -13,10 +13,12 @@
+ #include <linux/log2.h>
+ #include <linux/mhi.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/pci.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/timer.h>
+ #include <linux/workqueue.h>
++#include "internal.h"
+ 
+ #define MHI_PCI_DEFAULT_BAR_NUM 0
+ 
+@@ -301,6 +303,67 @@ static const struct mhi_pci_dev_info mhi_qcom_sdx65_info = {
+ 	.sideband_wake = false,
+ };
+ 
++/* OPPO CKB01's SDX55 boots from its own NAND, never host-download SBL. */
++static const struct mhi_channel_config ckb01_sdx55_channels[] = {
++	MHI_CHANNEL_CONFIG_UL(4, "DIAG", 64, 1),
++	MHI_CHANNEL_CONFIG_DL(5, "DIAG", 64, 3),
++	MHI_CHANNEL_CONFIG_UL(14, "QMI", 64, 1),
++	MHI_CHANNEL_CONFIG_DL(15, "QMI", 64, 2),
++	MHI_CHANNEL_CONFIG_UL(16, "QMI1", 64, 3),
++	MHI_CHANNEL_CONFIG_DL(17, "QMI1", 64, 3),
++	MHI_CHANNEL_CONFIG_UL(20, "IPCR", 64, 2),
++	MHI_CHANNEL_CONFIG_DL(21, "IPCR", 64, 2),
++	MHI_CHANNEL_CONFIG_UL(46, "IP_SW0", 64, 4),
++	MHI_CHANNEL_CONFIG_DL(47, "IP_SW0", 64, 5),
++	MHI_CHANNEL_CONFIG_HW_UL(100, "IP_HW0", 512, 6),
++	MHI_CHANNEL_CONFIG_HW_DL(101, "IP_HW0", 1024, 7),
++};
++
++/* OEM 291 DTB wire layout; RX is consumed by the mainline core, not NAPI.
++ * Slots 8/12/13 are offload placeholders, not zero-length host-owned rings.
++ */
++#define CKB01_EVENT(size, mod, vector, chan, burst, hw, offload) { \
++	.num_elements = size, .irq_moderation_ms = mod, .irq = vector, \
++	.channel = chan, .priority = 1, .mode = MHI_DB_BRST_##burst, \
++	.data_type = (vector == 1 ? MHI_ER_CTRL : MHI_ER_DATA), .hardware_event = hw, \
++	.client_managed = offload, .offload_channel = offload, \
++}
++static struct mhi_event_config ckb01_sdx55_events[] = {
++	/* Ring zero must parse state/command events as well as transfer events. */
++	CKB01_EVENT(32, 1, 1, U32_MAX, DISABLE, false, false),
++	CKB01_EVENT(256, 1, 2, U32_MAX, DISABLE, false, false),
++	CKB01_EVENT(256, 1, 3, U32_MAX, DISABLE, false, false),
++	CKB01_EVENT(256, 1, 4, U32_MAX, DISABLE, false, false),
++	CKB01_EVENT(1024, 5, 5, 46, DISABLE, false, false),
++	CKB01_EVENT(1024, 5, 6, 47, DISABLE, false, false),
++	CKB01_EVENT(1024, 5, 5, 100, ENABLE, true, false),
++	CKB01_EVENT(2048, 5, 6, 101, ENABLE, true, false),
++	CKB01_EVENT(0, 0, 0, 102, ENABLE, true, true),
++	CKB01_EVENT(1024, 5, 7, 103, DISABLE, true, false),
++	CKB01_EVENT(1024, 1, 8, 105, DISABLE, true, false),
++	CKB01_EVENT(1024, 0, 9, 106, DISABLE, true, false),
++	CKB01_EVENT(0, 0, 0, 107, ENABLE, true, true),
++	CKB01_EVENT(0, 0, 0, 108, ENABLE, true, true),
++};
++#undef CKB01_EVENT
++
++static const struct mhi_controller_config ckb01_sdx55_config = {
++	.max_channels = 110,
++	.timeout_ms = 60000,
++	.num_channels = ARRAY_SIZE(ckb01_sdx55_channels),
++	.ch_cfg = ckb01_sdx55_channels,
++	.num_events = ARRAY_SIZE(ckb01_sdx55_events),
++	.event_cfg = ckb01_sdx55_events,
++};
++
++static const struct mhi_pci_dev_info ckb01_sdx55_info = {
++	.name = "ckb01-sdx55",
++	.config = &ckb01_sdx55_config,
++	.bar_num = MHI_PCI_DEFAULT_BAR_NUM,
++	.dma_data_width = 32,
++	.mru_default = 16384,
++};
++
+ static const struct mhi_pci_dev_info mhi_qcom_sdx55_info = {
+ 	.name = "qcom-sdx55m",
+ 	.fw = "qcom/sdx55m/sbl1.mbn",
+@@ -879,6 +942,7 @@ MODULE_DEVICE_TABLE(pci, mhi_pci_id_table);
+ enum mhi_pci_device_status {
+ 	MHI_PCI_DEV_STARTED,
+ 	MHI_PCI_DEV_SUSPENDED,
++	MHI_PCI_DEV_FAULT,
+ };
+ 
+ struct mhi_pci_device {
+@@ -889,6 +953,70 @@ struct mhi_pci_device {
+ 	unsigned long status;
+ };
+ 
++/* This callback may run from the health timer or an MHI tasklet. Do not sleep,
++ * allocate, read BARs, free contexts or restart the endpoint here. Host coherent
++ * memory remains available even when PCI config space has disappeared.
++ */
++static void mhi_pci_ckb01_fault(struct mhi_controller *mhi_cntrl,
++			      const char *reason)
++{
++	struct pci_dev *pdev = to_pci_dev(mhi_cntrl->cntrl_dev);
++	struct mhi_pci_device *mhi_pdev = pci_get_drvdata(pdev);
++	unsigned long flags;
++	u16 vendor = 0xffff, link = 0;
++	int ret, i;
++
++	if (test_and_set_bit(MHI_PCI_DEV_FAULT, &mhi_pdev->status))
++		return;
++	del_timer(&mhi_pdev->health_check_timer);
++	ret = pci_read_config_word(pdev, PCI_VENDOR_ID, &vendor);
++	if (!ret && vendor != 0xffff && vendor != 0)
++		pcie_capability_read_word(pdev, PCI_EXP_LNKSTA, &link);
++	dev_err(&pdev->dev,
++		"CKB01 first fault: %s uptime_ms=%u pci_rc=%d vendor=%04x link=%04x pm=%x ee=%u state=%u M0=%u M2=%u M3=%u; MMIO skipped, automatic reset inhibited\n",
++		reason, jiffies_to_msecs(jiffies), ret, vendor, link,
++		READ_ONCE(mhi_cntrl->pm_state), READ_ONCE(mhi_cntrl->ee),
++		READ_ONCE(mhi_cntrl->dev_state), mhi_cntrl->M0,
++		mhi_cntrl->M2, mhi_cntrl->M3);
++	if (mhi_cntrl->mhi_ctxt) {
++		for (i = 0; i < mhi_cntrl->total_ev_rings; i++) {
++			struct mhi_event *ev = &mhi_cntrl->mhi_event[i];
++			struct mhi_event_ctxt *ctx = &mhi_cntrl->mhi_ctxt->er_ctxt[i];
++			struct mhi_ring *ring = &ev->ring;
++			unsigned int n;
++
++			if (ev->offload_ev)
++				continue;
++			dev_err(&pdev->dev, "CKB01 ER%d irq=%u base=%llx len=%llx rp=%llx wp=%llx local_rp=%td\n",
++				i, ev->irq, le64_to_cpu(READ_ONCE(ctx->rbase)),
++				le64_to_cpu(READ_ONCE(ctx->rlen)),
++				le64_to_cpu(READ_ONCE(ctx->rp)),
++				le64_to_cpu(READ_ONCE(ctx->wp)),
++				ring->base && ring->rp ? ring->rp - ring->base : -1);
++			if (!ring->base || !ring->el_size || !ring->len)
++				continue;
++			/* Four raw event records at the host consumer, with wrapping. */
++			for (n = 0; n < 4; n++) {
++				size_t offset = ring->rp && ring->rp >= ring->base &&
++					ring->rp < ring->base + ring->len ?
++					(ring->rp - ring->base) : 0;
++				struct mhi_ring_element *tre = ring->base +
++					(offset + n * ring->el_size) % ring->len;
++
++				dev_err(&pdev->dev, "CKB01 ER%d raw%u=%016llx/%08x/%08x\n",
++					i, n, le64_to_cpu(READ_ONCE(tre->ptr)),
++					le32_to_cpu(READ_ONCE(tre->dword[0])),
++					le32_to_cpu(READ_ONCE(tre->dword[1])));
++			}
++		}
++	}
++	/* Gate further doorbells while retaining DMA contexts for diagnosis. */
++	write_lock_irqsave(&mhi_cntrl->pm_lock, flags);
++	mhi_cntrl->pm_state = MHI_PM_LD_ERR_FATAL_DETECT;
++	write_unlock_irqrestore(&mhi_cntrl->pm_lock, flags);
++	wake_up_all(&mhi_cntrl->state_event);
++}
++
+ static int mhi_pci_read_reg(struct mhi_controller *mhi_cntrl,
+ 			    void __iomem *addr, u32 *out)
+ {
+@@ -908,6 +1036,13 @@ static void mhi_pci_status_cb(struct mhi_controller *mhi_cntrl,
+ 	struct pci_dev *pdev = to_pci_dev(mhi_cntrl->cntrl_dev);
+ 
+ 	/* Nothing to do for now */
++	if (mhi_cntrl->no_auto_recovery) {
++		if (cb == MHI_CB_FATAL_ERROR || cb == MHI_CB_SYS_ERROR ||
++		    cb == MHI_CB_EE_RDDM)
++			mhi_cntrl->fault_cb(mhi_cntrl, "MHI status callback");
++		/* In particular, MISSION_MODE must not enable runtime M3. */
++		return;
++	}
+ 	switch (cb) {
+ 	case MHI_CB_FATAL_ERROR:
+ 	case MHI_CB_SYS_ERROR:
+@@ -1056,6 +1191,10 @@ static void mhi_pci_recovery_work(struct work_struct *work)
+ 	struct pci_dev *pdev = to_pci_dev(mhi_cntrl->cntrl_dev);
+ 	int err;
+ 
++	if (mhi_cntrl->no_auto_recovery) {
++		mhi_cntrl->fault_cb(mhi_cntrl, "PCI recovery requested");
++		return;
++	}
+ 	dev_warn(&pdev->dev, "device recovery started\n");
+ 
+ 	del_timer(&mhi_pdev->health_check_timer);
+@@ -1107,6 +1246,10 @@ static void health_check(struct timer_list *t)
+ 
+ 	if (!mhi_pci_is_alive(mhi_cntrl)) {
+ 		dev_err(mhi_cntrl->cntrl_dev, "Device died\n");
++		if (mhi_cntrl->no_auto_recovery) {
++			mhi_cntrl->fault_cb(mhi_cntrl, "PCI health check");
++			return;
++		}
+ 		queue_work(system_long_wq, &mhi_pdev->recovery_work);
+ 		return;
+ 	}
+@@ -1157,6 +1300,12 @@ static int mhi_pci_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 	struct mhi_controller *mhi_cntrl;
+ 	int err;
+ 
++	/* Preserve Foxconn matching on every other board/subsystem. */
++	if (of_machine_is_compatible("oppo,ckb01") &&
++	    pdev->vendor == 0x17cb && pdev->device == 0x0306 &&
++	    pdev->subsystem_vendor == 0x17cb && pdev->subsystem_device == 0x010c)
++		info = &ckb01_sdx55_info;
++
+ 	dev_info(&pdev->dev, "MHI PCI device found: %s\n", info->name);
+ 
+ 	/* mhi_pdev.mhi_cntrl must be zero-initialized */
+@@ -1183,6 +1332,13 @@ static int mhi_pci_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 	mhi_cntrl->runtime_put = mhi_pci_runtime_put;
+ 	mhi_cntrl->mru = info->mru_default;
+ 	mhi_cntrl->name = info->name;
++	if (info == &ckb01_sdx55_info) {
++		mhi_cntrl->self_boot = true;
++		mhi_cntrl->no_auto_recovery = true;
++		mhi_cntrl->defer_net_prepare = true;
++		mhi_cntrl->fault_cb = mhi_pci_ckb01_fault;
++		pm_runtime_forbid(&pdev->dev);
++	}
+ 
+ 	if (info->edl_trigger)
+ 		mhi_cntrl->edl_trigger = mhi_pci_generic_edl_trigger;
+@@ -1233,7 +1389,7 @@ static int mhi_pci_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 	mod_timer(&mhi_pdev->health_check_timer, jiffies + HEALTH_CHECK_PERIOD);
+ 
+ 	/* Only allow runtime-suspend if PME capable (for wakeup) */
+-	if (pci_pme_capable(pdev, PCI_D3hot)) {
++	if (pci_pme_capable(pdev, PCI_D3hot) && !mhi_cntrl->no_auto_recovery) {
+ 		pm_runtime_set_autosuspend_delay(&pdev->dev, 2000);
+ 		pm_runtime_use_autosuspend(&pdev->dev);
+ 		pm_runtime_mark_last_busy(&pdev->dev);
+@@ -1264,7 +1420,7 @@ static void mhi_pci_remove(struct pci_dev *pdev)
+ 	}
+ 
+ 	/* balancing probe put_noidle */
+-	if (pci_pme_capable(pdev, PCI_D3hot))
++	if (pci_pme_capable(pdev, PCI_D3hot) && !mhi_cntrl->no_auto_recovery)
+ 		pm_runtime_get_noresume(&pdev->dev);
+ 
+ 	mhi_unregister_controller(mhi_cntrl);
+@@ -1281,6 +1437,10 @@ static void mhi_pci_reset_prepare(struct pci_dev *pdev)
+ 	struct mhi_pci_device *mhi_pdev = pci_get_drvdata(pdev);
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 
++	if (mhi_cntrl->no_auto_recovery) {
++		mhi_cntrl->fault_cb(mhi_cntrl, "PCI reset_prepare");
++		return;
++	}
+ 	dev_info(&pdev->dev, "reset\n");
+ 
+ 	del_timer(&mhi_pdev->health_check_timer);
+@@ -1304,6 +1464,8 @@ static void mhi_pci_reset_done(struct pci_dev *pdev)
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 	int err;
+ 
++	if (mhi_cntrl->no_auto_recovery)
++		return;
+ 	/* Restore initial known working PCI state */
+ 	pci_load_saved_state(pdev, mhi_pdev->pci_state);
+ 	pci_restore_state(pdev);
+@@ -1338,6 +1500,10 @@ static pci_ers_result_t mhi_pci_error_detected(struct pci_dev *pdev,
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 
+ 	dev_err(&pdev->dev, "PCI error detected, state = %u\n", state);
++	if (mhi_cntrl->no_auto_recovery) {
++		mhi_cntrl->fault_cb(mhi_cntrl, "PCI AER");
++		return PCI_ERS_RESULT_DISCONNECT;
++	}
+ 
+ 	if (state == pci_channel_io_perm_failure)
+ 		return PCI_ERS_RESULT_DISCONNECT;
+@@ -1390,6 +1556,8 @@ static int  __maybe_unused mhi_pci_runtime_suspend(struct device *dev)
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 	int err;
+ 
++	if (mhi_cntrl->no_auto_recovery)
++		return -EBUSY;
+ 	if (test_and_set_bit(MHI_PCI_DEV_SUSPENDED, &mhi_pdev->status))
+ 		return 0;
+ 
+@@ -1465,6 +1633,10 @@ err_recovery:
+ 
+ static int  __maybe_unused mhi_pci_suspend(struct device *dev)
+ {
++	struct mhi_pci_device *mhi_pdev = dev_get_drvdata(dev);
++
++	if (mhi_pdev->mhi_cntrl.no_auto_recovery)
++		return -EBUSY;
+ 	pm_runtime_disable(dev);
+ 	return mhi_pci_runtime_suspend(dev);
+ }
+@@ -1487,6 +1659,8 @@ static int __maybe_unused mhi_pci_freeze(struct device *dev)
+ 	struct mhi_pci_device *mhi_pdev = dev_get_drvdata(dev);
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 
++	if (mhi_cntrl->no_auto_recovery)
++		return -EBUSY;
+ 	/* We want to stop all operations, hibernation does not guarantee that
+ 	 * device will be in the same state as before freezing, especially if
+ 	 * the intermediate restore kernel reinitializes MHI device with new
+--- a/drivers/bus/mhi/host/pm.c
++++ b/drivers/bus/mhi/host/pm.c
+@@ -605,6 +605,11 @@ static void mhi_pm_sys_error_transition(struct mhi_controller *mhi_cntrl)
+ 	bool reset_device = false;
+ 	int ret, i;
+ 
++	if (mhi_cntrl->no_auto_recovery) {
++		if (mhi_cntrl->fault_cb)
++			mhi_cntrl->fault_cb(mhi_cntrl, "core SYS_ERR transition");
++		return;
++	}
+ 	dev_dbg(dev, "Transitioning from PM state: %s to: %s\n",
+ 		to_mhi_pm_state_str(mhi_cntrl->pm_state),
+ 		to_mhi_pm_state_str(MHI_PM_SYS_ERR_PROCESS));
+@@ -774,6 +779,11 @@ void mhi_pm_sys_err_handler(struct mhi_controller *mhi_cntrl)
+ {
+ 	struct device *dev = &mhi_cntrl->mhi_dev->dev;
+ 
++	if (mhi_cntrl->no_auto_recovery) {
++		if (mhi_cntrl->fault_cb)
++			mhi_cntrl->fault_cb(mhi_cntrl, "core SYS_ERR notification");
++		return;
++	}
+ 	/* skip if controller supports RDDM */
+ 	if (mhi_cntrl->rddm_image) {
+ 		dev_dbg(dev, "Controller supports RDDM, skip SYS_ERROR\n");
+@@ -1136,6 +1146,25 @@ int mhi_async_power_up(struct mhi_controller *mhi_cntrl)
+ 	current_ee = mhi_get_exec_env(mhi_cntrl);
+ 	write_unlock_irq(&mhi_cntrl->pm_lock);
+ 
++	if (mhi_cntrl->self_boot) {
++		u32 ready = 0;
++
++		state = mhi_get_mhi_state(mhi_cntrl);
++		ret = mhi_read_reg_field(mhi_cntrl, mhi_cntrl->regs, MHISTATUS,
++					 MHISTATUS_READY_MASK, &ready);
++		dev_info(dev, "CKB01 self-boot EE=%u state=%u READY=%u read_rc=%d\n",
++			 current_ee, state, ready, ret);
++		/* Only AMSS has been observed on this self-booting endpoint.
++		 * Keep the normal READY handshake; defer any SBL entry exception
++		 * until an actual startup capture demonstrates that it is needed.
++		 */
++		if (ret || state == MHI_STATE_SYS_ERR || current_ee != MHI_EE_AMSS) {
++			dev_err(dev, "CKB01 self-boot not ready; no firmware/reset attempted\n");
++			ret = -EAGAIN;
++			goto error_exit;
++		}
++	}
++
+ 	/* Confirm that the device is in valid exec env */
+ 	if (!MHI_POWER_UP_CAPABLE(current_ee)) {
+ 		dev_err(dev, "%s is not a valid EE for power on\n",
+@@ -1149,6 +1178,13 @@ int mhi_async_power_up(struct mhi_controller *mhi_cntrl)
+ 		TO_MHI_EXEC_STR(current_ee), mhi_state_str(state));
+ 
+ 	if (state == MHI_STATE_SYS_ERR) {
++		/* State may have changed since the initial self-boot sample. */
++		if (mhi_cntrl->no_auto_recovery) {
++			if (mhi_cntrl->fault_cb)
++				mhi_cntrl->fault_cb(mhi_cntrl, "startup SYS_ERR");
++			ret = -EIO;
++			goto error_exit;
++		}
+ 		mhi_set_mhi_state(mhi_cntrl, MHI_STATE_RESET);
+ 		ret = mhi_poll_reg_field(mhi_cntrl, mhi_cntrl->regs, MHICTRL,
+ 				 MHICTRL_RESET_MASK, 0, interval_us,
+@@ -1176,7 +1212,7 @@ int mhi_async_power_up(struct mhi_controller *mhi_cntrl)
+ 	}
+ 
+ 	/* Transition to next state */
+-	next_state = MHI_IN_PBL(current_ee) ?
++	next_state = !mhi_cntrl->self_boot && MHI_IN_PBL(current_ee) ?
+ 		DEV_ST_TRANSITION_PBL : DEV_ST_TRANSITION_READY;
+ 
+ 	mhi_queue_state_transition(mhi_cntrl, next_state);
+--- a/drivers/net/mhi_net.c
++++ b/drivers/net/mhi_net.c
+@@ -38,6 +38,7 @@ struct mhi_net_dev {
+ 	u32 rx_queue_sz;
+ 	int msg_enable;
+ 	unsigned int mru;
++	bool prepared;
+ };
+ 
+ struct mhi_device_info {
+@@ -47,6 +48,17 @@ struct mhi_device_info {
+ static int mhi_ndo_open(struct net_device *ndev)
+ {
+ 	struct mhi_net_dev *mhi_netdev = netdev_priv(ndev);
++	int err;
++
++	if (mhi_netdev->mdev->mhi_cntrl->defer_net_prepare &&
++	    !mhi_netdev->prepared) {
++		err = mhi_prepare_for_transfer(mhi_netdev->mdev);
++		if (err)
++			return err;
++		mhi_netdev->prepared = true;
++		mhi_netdev->rx_queue_sz = mhi_get_free_desc_count(mhi_netdev->mdev,
++							 DMA_FROM_DEVICE);
++	}
+ 
+ 	/* Feed the rx buffer pool */
+ 	schedule_delayed_work(&mhi_netdev->rx_refill, 0);
+@@ -62,10 +74,21 @@ static int mhi_ndo_open(struct net_device *ndev)
+ static int mhi_ndo_stop(struct net_device *ndev)
+ {
+ 	struct mhi_net_dev *mhi_netdev = netdev_priv(ndev);
++	bool prepared = READ_ONCE(mhi_netdev->prepared);
+ 
+ 	netif_stop_queue(ndev);
+ 	netif_carrier_off(ndev);
++	if (mhi_netdev->mdev->mhi_cntrl->defer_net_prepare)
++		WRITE_ONCE(mhi_netdev->prepared, false);
+ 	cancel_delayed_work_sync(&mhi_netdev->rx_refill);
++	if (mhi_netdev->mdev->mhi_cntrl->defer_net_prepare && prepared) {
++		/* Completion callbacks must not restart refill after cancellation. */
++		mhi_unprepare_from_transfer(mhi_netdev->mdev);
++		cancel_delayed_work_sync(&mhi_netdev->rx_refill);
++		kfree_skb(mhi_netdev->skbagg_head);
++		mhi_netdev->skbagg_head = NULL;
++		mhi_netdev->skbagg_tail = NULL;
++	}
+ 
+ 	return 0;
+ }
+@@ -229,7 +252,8 @@ static void mhi_net_dl_callback(struct mhi_device *mhi_dev,
+ 	}
+ 
+ 	/* Refill if RX buffers queue becomes low */
+-	if (free_desc_count >= mhi_netdev->rx_queue_sz / 2)
++	if (READ_ONCE(mhi_netdev->prepared) &&
++	    free_desc_count >= mhi_netdev->rx_queue_sz / 2)
+ 		schedule_delayed_work(&mhi_netdev->rx_refill, 0);
+ }
+ 
+@@ -275,9 +299,12 @@ static void mhi_net_rx_refill_work(struct work_struct *work)
+ 	unsigned int size;
+ 	int err;
+ 
++	if (!READ_ONCE(mhi_netdev->prepared))
++		return;
+ 	size = mhi_netdev->mru ? mhi_netdev->mru : READ_ONCE(ndev->mtu);
+ 
+-	while (!mhi_queue_is_full(mdev, DMA_FROM_DEVICE)) {
++	while (READ_ONCE(mhi_netdev->prepared) &&
++	       !mhi_queue_is_full(mdev, DMA_FROM_DEVICE)) {
+ 		skb = netdev_alloc_skb(ndev, size);
+ 		if (unlikely(!skb))
+ 			break;
+@@ -297,7 +324,8 @@ static void mhi_net_rx_refill_work(struct work_struct *work)
+ 	}
+ 
+ 	/* If we're still starved of rx buffers, reschedule later */
+-	if (mhi_get_free_desc_count(mdev, DMA_FROM_DEVICE) == mhi_netdev->rx_queue_sz)
++	if (READ_ONCE(mhi_netdev->prepared) &&
++	    mhi_get_free_desc_count(mdev, DMA_FROM_DEVICE) == mhi_netdev->rx_queue_sz)
+ 		schedule_delayed_work(&mhi_netdev->rx_refill, HZ / 2);
+ }
+ 
+@@ -318,17 +346,24 @@ static int mhi_net_newlink(struct mhi_device *mhi_dev, struct net_device *ndev)
+ 	u64_stats_init(&mhi_netdev->stats.rx_syncp);
+ 	u64_stats_init(&mhi_netdev->stats.tx_syncp);
+ 
+-	/* Start MHI channels */
+-	err = mhi_prepare_for_transfer(mhi_dev);
+-	if (err)
+-		return err;
+-
+-	/* Number of transfer descriptors determines size of the queue */
+-	mhi_netdev->rx_queue_sz = mhi_get_free_desc_count(mhi_dev, DMA_FROM_DEVICE);
++	/* CKB01 software/data channels start with their own ndo_open. */
++	if (!mhi_dev->mhi_cntrl->defer_net_prepare) {
++		err = mhi_prepare_for_transfer(mhi_dev);
++		if (err)
++			return err;
++		mhi_netdev->prepared = true;
++		mhi_netdev->rx_queue_sz = mhi_get_free_desc_count(mhi_dev,
++							 DMA_FROM_DEVICE);
++	}
+ 
+ 	err = register_netdev(ndev);
+-	if (err)
++	if (err) {
++		if (mhi_netdev->prepared) {
++			mhi_netdev->prepared = false;
++			mhi_unprepare_from_transfer(mhi_dev);
++		}
+ 		return err;
++	}
+ 
+ 	return 0;
+ }
+@@ -339,7 +374,11 @@ static void mhi_net_dellink(struct mhi_device *mhi_dev, struct net_device *ndev)
+ 
+ 	unregister_netdev(ndev);
+ 
+-	mhi_unprepare_from_transfer(mhi_dev);
++	if (mhi_netdev->prepared) {
++		WRITE_ONCE(mhi_netdev->prepared, false);
++		mhi_unprepare_from_transfer(mhi_dev);
++	}
++	cancel_delayed_work_sync(&mhi_netdev->rx_refill);
+ 
+ 	kfree_skb(mhi_netdev->skbagg_head);
+ 
+--- a/drivers/net/wwan/mhi_wwan_ctrl.c
++++ b/drivers/net/wwan/mhi_wwan_ctrl.c
+@@ -261,6 +261,7 @@ static const struct mhi_device_id mhi_wwan_ctrl_match_table[] = {
+ 	{ .chan = "DUN2", .driver_data = WWAN_PORT_AT },
+ 	{ .chan = "MBIM", .driver_data = WWAN_PORT_MBIM },
+ 	{ .chan = "QMI", .driver_data = WWAN_PORT_QMI },
++	{ .chan = "QMI1", .driver_data = WWAN_PORT_QMI },
+ 	{ .chan = "DIAG", .driver_data = WWAN_PORT_QCDM },
+ 	{ .chan = "FIREHOSE", .driver_data = WWAN_PORT_FIREHOSE },
+ 	{},
+--- a/include/linux/mhi.h
++++ b/include/linux/mhi.h
+@@ -362,6 +362,10 @@ struct mhi_controller_config {
+  * @wake_set: Device wakeup set flag
+  * @irq_flags: irq flags passed to request_irq (optional)
+  * @mru: the default MRU for the MHI device
++ * @self_boot: Endpoint boots its own firmware; never perform host download
++ * @no_auto_recovery: Preserve faults instead of automatically resetting
++ * @defer_net_prepare: Network channels start only when the netdev is opened
++ * @fault_cb: Non-sleeping, first-fault evidence callback (optional)
+  *
+  * Fields marked as (required) need to be populated by the controller driver
+  * before calling mhi_register_controller(). For the fields marked as (optional)
+@@ -447,6 +451,10 @@ struct mhi_controller {
+ 	bool wake_set;
+ 	unsigned long irq_flags;
+ 	u32 mru;
++	bool self_boot;
++	bool no_auto_recovery;
++	bool defer_net_prepare;
++	void (*fault_cb)(struct mhi_controller *mhi_cntrl, const char *reason);
+ };
+ 
+ /**

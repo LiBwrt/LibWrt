@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+#include "ipq8074-512m.dtsi"
+#include "ipq8074-hk-cpu.dtsi"
+#include "ipq8074-ess.dtsi"
+#include "ipq8074-nss.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "OPPO CKB01 (SoftBank Air 5)";
+	compatible = "oppo,ckb01", "qcom,ipq8074";
+	qcom,board-id = <8 0>;
+
+	aliases {
+		serial0 = &blsp1_uart5;
+		ethernet0 = &dp1;
+		ethernet1 = &dp2;
+		led-boot = &led_status_green;
+		led-running = &led_status_green;
+		led-failsafe = &led_mobile_red;
+		label-mac-device = &dp1;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+		/* Override the OEM environment's loglevel=0 during bring-up. */
+		bootargs-append = " console=ttyMSM0,115200n8 loglevel=7";
+	};
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0 0x40000000 0 0x20000000>;
+	};
+
+	keys {
+		compatible = "gpio-keys";
+
+		wps {
+			label = "wps";
+			linux,code = <KEY_WPS_BUTTON>;
+			gpios = <&tlmm 15 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		wifi-green {
+			label = "green:wlan";
+			gpios = <&tlmm 3 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		sim-red {
+			label = "red:sim";
+			gpios = <&tlmm 11 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		sim-green {
+			label = "green:sim";
+			gpios = <&tlmm 14 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led_status_green: status-green {
+			label = "green:status";
+			gpios = <&tlmm 16 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led_mobile_red: mobile-red {
+			label = "red:mobile";
+			gpios = <&tlmm 42 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		mobile-green {
+			label = "green:mobile";
+			gpios = <&tlmm 43 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		mobile-blue {
+			label = "blue:mobile";
+			gpios = <&tlmm 18 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		signal1-blue {
+			label = "blue:signal1";
+			gpios = <&tlmm 0 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		signal2-blue {
+			label = "blue:signal2";
+			gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		signal3-blue {
+			label = "blue:signal3";
+			gpios = <&tlmm 20 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		signal-red {
+			label = "red:signal";
+			gpios = <&tlmm 51 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+	};
+};
+
+&tlmm {
+	mdio_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio68";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio69";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	pcie0_default_state: pcie0-wake-state {
+		pins = "gpio59";
+		function = "pcie0_wake";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	rj45-led-enable-hog {
+		gpio-hog;
+		gpios = <17 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "rj45-led-enable";
+	};
+};
+
+&blsp1_uart5 {
+	status = "okay";
+};
+
+&cryptobam {
+	status = "okay";
+};
+
+&crypto {
+	status = "okay";
+};
+
+&prng {
+	status = "okay";
+};
+
+&blsp1_spi1 {
+	status = "okay";
+
+	flash@0 {
+		compatible = "n25q128a11", "jedec,spi-nor";
+		reg = <0>;
+		spi-max-frequency = <50000000>;
+
+		partitions {
+			compatible = "qcom,smem-part";
+		};
+	};
+};
+
+&mdio {
+	status = "okay";
+
+	pinctrl-0 = <&mdio_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 37 GPIO_ACTIVE_LOW>;
+
+	ethernet-phy-package@8 {
+		compatible = "qcom,qca8075-package";
+		reg = <8>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		qcom,package-mode = "psgmii";
+
+		phy8: ethernet-phy@8 {
+			compatible = "ethernet-phy-ieee802.3-c22";
+			reg = <8>;
+		};
+
+		phy9: ethernet-phy@9 {
+			compatible = "ethernet-phy-ieee802.3-c22";
+			reg = <9>;
+		};
+	};
+};
+
+&switch {
+	status = "okay";
+
+	/* Hardware-verified mapping: port 1 / PHY8 = physical LAN1 (WAN);
+	 * port 2 / PHY9 = physical LAN2 (LAN).
+	 */
+	switch_wan_bmp = <ESS_PORT1>;
+	switch_lan_bmp = <ESS_PORT2>;
+	switch_mac_mode = <MAC_MODE_PSGMII>;
+
+	qcom,port_phyinfo {
+		port@1 {
+			port_id = <1>;
+			phy_address = <8>;
+		};
+
+		port@2 {
+			port_id = <2>;
+			phy_address = <9>;
+		};
+	};
+};
+
+&edma {
+	status = "okay";
+};
+
+&dp1 {
+	status = "okay";
+	phy-mode = "psgmii";
+	phy-handle = <&phy8>;
+	label = "wan";
+};
+
+&dp2 {
+	status = "okay";
+	phy-mode = "psgmii";
+	phy-handle = <&phy9>;
+	label = "lan";
+};
+
+&pcie_qmp0 {
+	status = "okay";
+};
+
+/* LibWrt 0111-arm64-dts-qcom-ipq8074-use-msi-parent-for-PCIe already sets
+ * msi-parent = <&gic_v2m0> on pcie0, required for SDX55 IPA MSI completions.
+ */
+&pcie0 {
+	status = "okay";
+	pinctrl-0 = <&pcie0_default_state>;
+	pinctrl-names = "default";
+	perst-gpios = <&tlmm 58 GPIO_ACTIVE_LOW>;
+
+	pcie@0 {
+		modem@0,0 {
+			reg = <0 0 0 0 0>;
+		};
+	};
+};
+
+&qusb_phy_0 {
+	status = "okay";
+};
+
+&qusb_phy_1 {
+	status = "okay";
+};
+
+&ssphy_0 {
+	status = "okay";
+};
+
+&ssphy_1 {
+	status = "okay";
+};
+
+&usb_0 {
+	dr_mode = "host";
+	status = "okay";
+};
+
+&usb_1 {
+	dr_mode = "host";
+	status = "okay";
+};
+
+&wifi {
+	status = "okay";
+	qcom,ath11k-fw-memory-mode = <1>;
+	qcom,ath11k-calibration-variant = "OPPO-CKB01";
+};
+
+/* Enable both NSS cores on this 512MB board (nss_region 0x40000000..
+ * 0x40ffffff already reserves firmware memory for both cores):
+ *   - Core 0 (nss0): IPv4/IPv6 NAT/routing, PPE/EDMA, ath11k Wi-Fi offload
+ *   - Core 1 (nss1): rmnet_rx (SDX55 5G cellular dataplane) + C2C to Core 0
+ * Enabling nss1 also unlocks dev.nss.rps.enable=1 across all 4 Cortex-A53 CPUs.
+ */
+&nss1 {
+	status = "okay";
+};

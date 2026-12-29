@@ -27,6 +27,7 @@ case "$FIRMWARE" in
 	netgear,wax218|\
 	netgear,wax620|\
 	netgear,wax630|\
+	oppo,ckb01|\
 	qnap,301w|\
 	redmi,ax6|\
 	redmi,ax6-stock|\
