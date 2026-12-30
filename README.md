@@ -23,7 +23,7 @@
 
 | 功能 | IPQ807x | IPQ60xx | 功能 | IPQ807x | IPQ60xx |
 | :--- | :---: | :---: | :--- | :---: | :---: |
-| TUNIPIP6 | ✅ | ✅ | RMNET | 🟨¹ | ⛔² |
+| TUNIPIP6 | ✅ | ✅ | RMNET | ✅ | ⛔² |
 | PPPOE | ✅ | ✅ | MIRROR | ✅ | ✅ |
 | L2TPV2 | ✅ | ✅ | WIFI (AP/STA) | ✅ | ✅ |
 | BRIDGE | ✅ | ✅ | WIFI (WDS) | 🟨¹ | 🟨¹ |
@@ -79,7 +79,7 @@
 >   - 密码: `none`
 
 #### 1. 系统环境准备
-推荐使用 **Ubuntu 22.04 LTS** 或 **Debian 11** 系统。
+推荐使用 **Ubuntu 26.04 LTS** 或 **Debian 13** 系统。
 
 #### 2. 安装编译依赖
 ```bash
@@ -147,5 +147,3 @@ make -j$(nproc) V=s
 
 ### ⭐ 支持项目
 **如果您喜欢这个项目，请在 GitHub 上点个 Star 支持一下！**
-
-[![Stargazers over time](https://starchart.cc/LiBwrt-op/openwrt-6.x.svg?variant=adaptive)](https://starchart.cc/LiBwrt-op/openwrt-6.x)

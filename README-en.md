@@ -25,7 +25,7 @@ We extend our heartfelt thanks to all contributors!
 
 | Feature   | IPQ807x | IPQ60xx | Feature        | IPQ807x | IPQ60xx |
 | :-------- | :-----: | :-----: | :------------- | :-----: | :-----: |
-| TUNIPIP6  |    ✅     |    ✅     | RMNET          |   🟨¹    |    ⛔²    |
+| TUNIPIP6  |    ✅     |    ✅     | RMNET          |    ✅     |    ⛔²    |
 | PPPOE     |    ✅     |    ✅     | MIRROR         |    ✅     |    ✅     |
 | L2TPV2    |    ✅     |    ✅     | WIFI (AP/STA)  |    ✅     |    ✅     |
 | BRIDGE    |    ✅     |    ✅     | WIFI (WDS)     |   🟨¹    |   🟨¹    |
@@ -81,7 +81,7 @@ You can use the following projects for cloud compilation:
 >   - Password: `none`
 
 #### 1. System Environment Preparation
-**Ubuntu 22.04 LTS** or **Debian 11** is recommended.
+**Ubuntu 26.04 LTS** or **Debian 13** is recommended.
 
 #### 2. Install Build Dependencies
 ```bash
@@ -148,5 +148,3 @@ make -j$(nproc) V=s
 
 ### ⭐ Support This Project
 **If you like this project, please give it a Star on GitHub to show your support!**
-
-[![Stargazers over time](https://starchart.cc/LiBwrt-op/openwrt-6.x.svg?variant=adaptive)](https://starchart.cc/LiBwrt-op/openwrt-6.x)
